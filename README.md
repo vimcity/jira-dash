@@ -43,13 +43,6 @@ A keyboard-driven terminal UI for Jira: **Dashboard** and **Issues** with full i
 
    `task run` builds `./bin/jira-tui`, runs it from the repository root, and uses `.env` from that root directory. If `JIRA_BACKEND_URL` is set, the TUI uses that HTTP API instead of the embedded server.
 
-3. **Optional user profile**
-
-   Copy `config/team.json.example` to `$XDG_CONFIG_HOME/jira-tui/team.json` (or
-   `~/.config/jira-tui/team.json`) to enable team workload statistics. You can
-   also set `JIRA_TUI_TEAM_CONFIG` to an explicit path. Keep real team data
-   outside the repository.
-
 ---
 
 ## Task reference

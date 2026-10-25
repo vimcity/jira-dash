@@ -44,14 +44,6 @@ type createdIssuesLoadedMsg struct {
 	err    error
 }
 
-type teamWorkloadLoadedMsg struct {
-	issues       []api.Issue
-	fiscalIssues []api.Issue
-	fiscalYear   string
-	team         configuredTeam
-	err          error
-}
-
 type reviewIssuesLoadedMsg struct {
 	issues []api.Issue
 	err    error
@@ -99,14 +91,6 @@ type Dashboard struct {
 
 	// View mode toggle
 	viewMode string // "assigned", "created", or "review"
-
-	showTeamWorkload    bool
-	teamWorkloadLoading bool
-	teamWorkload        []sprintDeveloperPoints
-	fiscalWorkload      []sprintDeveloperPoints
-	fiscalYear          string
-	configuredTeam      configuredTeam
-	teamWorkloadErr     error
 
 	// Bubble-table for unified issue display
 	issuesTable *widgets.BubbleDashboardTable
@@ -318,52 +302,6 @@ func (d *Dashboard) loadAssignedIssues(resolveScope bool) tea.Cmd {
 			err:      err,
 		}
 	}
-}
-
-func (d *Dashboard) loadTeamWorkload() tea.Cmd {
-	return func() tea.Msg {
-		sprintIDs := sprintscope.SprintIDs(d.activeSprint, d.siblingSprints)
-		currentSprintClause := sprintscope.SprintInClause(sprintIDs)
-		currentJQL := fmt.Sprintf("%s AND %s ORDER BY updated DESC", currentSprintClause, api.ExcludeSubtasksJQLClause)
-		issues, err := d.apiClient.SearchIssuesJQL(currentJQL, 500)
-		if err != nil {
-			return teamWorkloadLoadedMsg{err: err}
-		}
-
-		team, teamErr := loadConfiguredTeam()
-		if teamErr != nil {
-			return teamWorkloadLoadedMsg{issues: issues, err: teamErr}
-		}
-		start, end := previousFiscalYear(time.Now())
-		fiscalJQL := fmt.Sprintf("project = %s AND assignee is not EMPTY AND statusCategory = Done AND resolved >= \"%s\" AND resolved < \"%s\" AND %s ORDER BY resolved DESC", d.apiClient.JiraProjectKey,
-			start.Format("2006-01-02"), end.Format("2006-01-02"), api.ExcludeSubtasksJQLClause)
-		fiscalIssues, fiscalErr := d.apiClient.SearchIssuesJQL(fiscalJQL, 1000)
-		if fiscalErr != nil {
-			return teamWorkloadLoadedMsg{issues: issues, fiscalYear: fiscalYearLabel(start), err: fiscalErr}
-		}
-		return teamWorkloadLoadedMsg{issues: issues, fiscalIssues: fiscalIssues, fiscalYear: fiscalYearLabel(start), team: team}
-	}
-}
-
-func previousFiscalYear(now time.Time) (start, end time.Time) {
-	startMonth := time.January
-	if configured := strings.TrimSpace(os.Getenv("JIRA_TUI_FISCAL_YEAR_START_MONTH")); configured != "" {
-		if month, err := strconv.Atoi(configured); err == nil && month >= int(time.January) && month <= int(time.December) {
-			startMonth = time.Month(month)
-		}
-	}
-
-	fiscalStartYear := now.Year()
-	if now.Month() < startMonth {
-		fiscalStartYear--
-	}
-	fiscalStartYear--
-	start = time.Date(fiscalStartYear, startMonth, 1, 0, 0, 0, 0, now.Location())
-	return start, start.AddDate(1, 0, 0)
-}
-
-func fiscalYearLabel(start time.Time) string {
-	return fmt.Sprintf("FY%d (Apr %d–Mar %d)", start.Year(), start.Year(), start.Year()+1)
 }
 
 func (d *Dashboard) loadPreviousSprintIssueKeys(current *api.Sprint, siblings []api.Sprint) (map[string]struct{}, error) {
@@ -583,13 +521,6 @@ func (d *Dashboard) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 
 	case tea.KeyMsg:
-		if d.showTeamWorkload {
-			if msg.String() == "esc" || msg.String() == "w" {
-				d.showTeamWorkload = false
-			}
-			return d, nil
-		}
-
 		// Handle assignee autocomplete before normal dashboard key bindings.
 		if d.assignAutocomplete.IsVisible() {
 			return d, d.assignAutocomplete.Update(msg)
@@ -754,11 +685,6 @@ func (d *Dashboard) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				d.transitionModal.SetWidth(d.width)
 				return d, d.transitionModal.Show(issue.Key)
 			}
-		case "w":
-			d.showTeamWorkload = true
-			d.teamWorkloadLoading = true
-			d.teamWorkloadErr = nil
-			return d, tea.Batch(d.spinner.Tick, d.loadTeamWorkload())
 		case "r":
 			// Explicit reload — keep existing data visible while spinner runs.
 			// Skip re-fetching the user (we have it); fire all three JQL queries in parallel.
@@ -862,16 +788,6 @@ func (d *Dashboard) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		d.assignedFetchDone = true
 		d.maybeMergeIssues()
-
-	case teamWorkloadLoadedMsg:
-		d.teamWorkloadLoading = false
-		d.teamWorkloadErr = msg.err
-		if msg.err == nil {
-			d.configuredTeam = msg.team
-			d.teamWorkload = ensureTeamMembers(countWorkloadPoints(msg.issues, msg.team, d.currentUser), msg.team, d.currentUser)
-			d.fiscalWorkload = ensureTeamMembers(countCompletedWorkloadPoints(msg.fiscalIssues, msg.team, d.currentUser), msg.team, d.currentUser)
-			d.fiscalYear = msg.fiscalYear
-		}
 
 	case reviewIssuesLoadedMsg:
 		d.partialReview = msg.issues
@@ -1358,10 +1274,6 @@ func (d *Dashboard) View() string {
 		return widgets.OverlayModal(d.assignAutocomplete.View(), baseView, d.width, d.height)
 	}
 
-	if d.showTeamWorkload {
-		return widgets.OverlayModal(renderTeamWorkloadModal(d.teamWorkload, d.fiscalWorkload, d.fiscalYear, d.teamWorkloadLoading, d.teamWorkloadErr, d.TabSpinnerFrame()), baseView, d.width, d.height)
-	}
-
 	// Show filter modal if open
 	if d.showFilterModal {
 		modalView := d.renderFilterModal()
@@ -1396,7 +1308,7 @@ func (d *Dashboard) renderStats() string {
 	for _, sibling := range d.siblingSprints {
 		sprintNames = append(sprintNames, sibling.Name)
 	}
-	stats := countSprintAssignStats(d.sprintIssues, d.currentUser, d.configuredTeam)
+	stats := countSprintAssignStats(d.sprintIssues, d.currentUser)
 
 	return renderDashboardStatsPanel(d.width, sprintNames, stats)
 }
@@ -1410,7 +1322,7 @@ func (d *Dashboard) IsIssueDetailVisible() bool {
 func (d *Dashboard) HasActiveModal() bool {
 	return d.showFilterModal || d.transitionModal.IsVisible() ||
 		d.resolveDefectModal.IsVisible() || d.subtasksModal.IsVisible() ||
-		d.showIssueDetail || d.showTeamWorkload
+		d.showIssueDetail
 }
 
 // IsTabLoading reports whether the dashboard is loading or refreshing data.

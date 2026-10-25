@@ -6,7 +6,6 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/rgaur/jira-tui/internal/ui/styles"
-	"github.com/rgaur/jira-tui/internal/ui/widgets"
 )
 
 func renderDashboardStatsPanel(width int, sprintNames []string, stats sprintAssignStats) string {
@@ -63,47 +62,6 @@ func renderDashboardStatsPanel(width int, sprintNames []string, stats sprintAssi
 		Padding(0, 1).
 		Width(panelWidth)
 	return panel.Render(content)
-}
-
-func renderTeamWorkloadModal(developers, fiscalDevelopers []sprintDeveloperPoints, fiscalYear string, loading bool, loadErr error, spinnerFrame string) string {
-	title := lipgloss.NewStyle().Bold(true).Foreground(styles.ColorBlue).Render("Sprint Team Workload")
-	muted := styles.Subtle
-	content := title + "\n\n"
-	switch {
-	case loading:
-		content += muted.Render(spinnerFrame + " Loading sprint and fiscal-year workload…")
-	case loadErr != nil:
-		content += styles.Error.Render("Could not load team workload: " + loadErr.Error())
-	default:
-		content += renderWorkloadTable("CURRENT SPRINTS", developers) + "\n\n"
-		content += renderWorkloadTable(fiscalYear, fiscalDevelopers)
-	}
-	content += "\n" + widgets.RenderModalHints([]widgets.ModalHint{{Key: "Esc", Description: "Close"}})
-	return lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(styles.ColorBlue).Padding(1, 2).Width(72).Background(styles.ColorBase).Render(content)
-}
-
-func renderWorkloadTable(title string, developers []sprintDeveloperPoints) string {
-	muted := styles.Subtle
-	content := muted.Render(title) + "\n"
-	if len(developers) == 0 {
-		return content + muted.Render("No assigned work.")
-	}
-	nameStyle := lipgloss.NewStyle().Foreground(styles.ColorTeal).Bold(true).Width(27)
-	header := fmt.Sprintf("%-27s%7s%10s", "PERSON", "POINTS", "STORIES")
-	content += muted.Render(header) + "\n"
-	for _, developer := range developers {
-		name := developer.name
-		if developer.isCurrentUser {
-			name = "You"
-		}
-		personStyle := nameStyle
-		if developer.isCurrentUser {
-			personStyle = nameStyle.Foreground(styles.ColorYellow)
-		}
-		line := personStyle.Render(name) + lipgloss.NewStyle().Foreground(styles.ColorText).Bold(true).Render(fmt.Sprintf("%7d", developer.points)) + lipgloss.NewStyle().Foreground(styles.ColorGreen).Render(fmt.Sprintf("%10d", developer.stories))
-		content += line + "\n"
-	}
-	return strings.TrimSuffix(content, "\n")
 }
 
 func dashboardStatusColor(status string) lipgloss.Color {

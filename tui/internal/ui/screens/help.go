@@ -202,7 +202,6 @@ func helpSections(scope HelpScope) []ShortcutSection {
 		{Key: "y / D", Desc: "Copy summary/title / description", Tags: []string{"copy", "summary", "description"}},
 		{Key: "f", Desc: "Open filter modal", Tags: []string{"filter"}},
 		{Key: "x", Desc: "Clear dashboard filters", Tags: []string{"clear", "filter"}},
-		{Key: "w", Desc: "Open sprint team workload", Tags: []string{"team", "workload", "points"}},
 		{Key: "r", Desc: "Reload dashboard issues", Tags: []string{"refresh", "reload"}},
 	}}
 	issues := ShortcutSection{Title: "ISSUES TAB", Items: []ShortcutItem{
