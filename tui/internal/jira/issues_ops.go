@@ -101,20 +101,9 @@ func (client *Client) GetTransitions(issueKey string) ([]api.Transition, error) 
 	if err := json.Unmarshal(body, &resp); err != nil {
 		return nil, err
 	}
-	isSubtask := false
-	if resp.Fields != nil {
-		if it, ok := resp.Fields["issuetype"].(map[string]interface{}); ok {
-			if b, ok := it["subtask"].(bool); ok {
-				isSubtask = b
-			}
-		}
-	}
 	var out []api.Transition
 	for _, tr := range resp.Transitions {
 		toName := tr.To.Name
-		if isSubtask && (toName == "QA" || toName == "In QA" || toName == "Ready for QA") {
-			continue
-		}
 		out = append(out, api.Transition{
 			ID:   tr.ID,
 			Name: tr.Name,
@@ -203,7 +192,7 @@ func (client *Client) CreateSubtask(parentKey, summary string) (*api.Issue, erro
 	fields := map[string]interface{}{
 		"project":   map[string]string{"key": client.projectKey},
 		"summary":   summary,
-		"issuetype": map[string]string{"name": "Sub-task"},
+		"issuetype": map[string]string{"name": client.cfg.JiraSubtaskIssueType},
 		"parent":    map[string]string{"key": parentKey},
 	}
 	payload := map[string]interface{}{"fields": fields}
@@ -245,10 +234,18 @@ func (client *Client) createIssueInProject(projectKey, summary, description, iss
 		fields["labels"] = labels
 	}
 	if storyPoints != nil {
-		fields[client.StoryPointsFieldID()] = *storyPoints
+		fieldID := client.StoryPointsFieldID()
+		if fieldID == "" {
+			return nil, fmt.Errorf("story points field is not configured; set JIRA_STORY_POINTS_FIELD")
+		}
+		fields[fieldID] = *storyPoints
 	}
 	if epicKey != nil && *epicKey != "" {
-		fields[client.EpicLinkFieldID()] = *epicKey
+		fieldID := client.EpicLinkFieldID()
+		if fieldID == "" {
+			return nil, fmt.Errorf("epic link field is not configured; set JIRA_EPIC_LINK_FIELD")
+		}
+		fields[fieldID] = *epicKey
 	}
 	if parentKey != nil && *parentKey != "" {
 		fields["parent"] = map[string]string{"key": *parentKey}

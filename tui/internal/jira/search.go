@@ -63,24 +63,13 @@ func (client *Client) searchFieldNames() []string {
 	defer client.mutex.Unlock()
 
 	customFields := []string{
+		client.cfg.JiraSprintField,
 		client.cfg.JiraStoryPointsField,
 		client.storyPointsField,
-		"customfield_10016",
-		"customfield_10142",
 		client.cfg.JiraFlaggedField,
 		client.flaggedField,
-		"customfield_10021",
 		client.cfg.JiraEpicLinkField,
 		client.epicLinkField,
-		"customfield_10014",
-		"customfield_10008",
-		"customfield_10100",
-		"customfield_10014_summary",
-		"customfield_10008_summary",
-		"customfield_10100_summary",
-		"customfield_10240",
-		"customfield_10020",
-		"customfield_10104",
 	}
 
 	seen := make(map[string]struct{}, len(fields)+len(customFields))

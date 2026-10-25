@@ -399,6 +399,9 @@ func (d *Dashboard) loadReviewIssues(resolveScope bool) tea.Cmd {
 	d.reviewFetchStarted = true
 	d.reviewLoading = true
 	return func() tea.Msg {
+		if !config.CodeReviewEnabled() {
+			return reviewIssuesLoadedMsg{}
+		}
 		// Code reviews optionally include an additional configured review project.
 		var sprintIDs []string
 		var err error
@@ -460,7 +463,12 @@ func sameDashboardUser(left, right api.User) bool {
 
 func (d *Dashboard) loadCreatedIssues() tea.Cmd {
 	return func() tea.Msg {
-		jql := "reporter = currentUser() AND created >= -42d AND " + api.ExcludeSubtasksJQLClause + " ORDER BY updated DESC"
+		clauses := []string{"reporter = currentUser()"}
+		if days := config.CreatedIssueLookbackDays(); days > 0 {
+			clauses = append(clauses, fmt.Sprintf("created >= -%dd", days))
+		}
+		clauses = append(clauses, api.ExcludeSubtasksJQLClause)
+		jql := strings.Join(clauses, " AND ") + " ORDER BY updated DESC"
 		issues, err := d.apiClient.SearchIssuesJQL(jql, 200)
 		return createdIssuesLoadedMsg{issues: issues, err: err}
 	}
@@ -691,12 +699,16 @@ func (d *Dashboard) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			d.loading = true
 			return d, tea.Batch(d.spinner.Tick, d.loadIssuesParallel())
 		case "t":
-			// Cycle through assigned, created, and code-review views.
+			// Cycle through the enabled dashboard views.
 			switch d.viewMode {
 			case "assigned":
 				d.viewMode = "created"
 			case "created":
-				d.viewMode = "review"
+				if config.CodeReviewEnabled() {
+					d.viewMode = "review"
+				} else {
+					d.viewMode = "assigned"
+				}
 			default:
 				d.viewMode = "assigned"
 			}

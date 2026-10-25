@@ -200,7 +200,7 @@ func StatusStyle(status api.Status) lipgloss.Style {
 }
 
 // RenderStatusCell renders a styled STATUS cell
-// In Progress → Yellow, In QA/In Review → Blue, done-like statuses → Green
+// In Progress → Yellow, In Review → Blue, done-like statuses → Green
 func RenderStatusCell(status api.Status) string {
 	return StatusStyle(status).Render(status.Name)
 }

@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"fmt"
 	"os"
+	"strconv"
 	"strings"
 )
 
@@ -14,11 +15,14 @@ type Config struct {
 	JiraEmail             string
 	JiraAPIToken          string
 	JiraProjectKey        string
+	JiraDefaultIssueType  string
+	JiraSubtaskIssueType  string
 	JiraEpicProjectKey    string
 	JiraEpicIssueTypes    []string // issue type names treated as Epics (epic link targets); default Epic
 	JiraAuthType          string   // bearer | basic
 	JiraBoardID           string
 	JiraEpicLinkField     string
+	JiraSprintField       string
 	JiraStoryPointsField  string
 	JiraFixedInBuildField string
 	JiraFlaggedField      string
@@ -85,21 +89,76 @@ func FromEnv() (*Config, error) {
 	if len(epicTypes) == 0 {
 		epicTypes = []string{"Epic"}
 	}
+	defaultIssueType := strings.TrimSpace(os.Getenv("JIRA_DEFAULT_ISSUE_TYPE"))
+	if defaultIssueType == "" {
+		defaultIssueType = "Task"
+	}
+	subtaskIssueType := strings.TrimSpace(os.Getenv("JIRA_SUBTASK_ISSUE_TYPE"))
+	if subtaskIssueType == "" {
+		subtaskIssueType = "Sub-task"
+	}
 
 	return &Config{
 		JiraURL:               url,
 		JiraEmail:             email,
 		JiraAPIToken:          token,
 		JiraProjectKey:        project,
+		JiraDefaultIssueType:  defaultIssueType,
+		JiraSubtaskIssueType:  subtaskIssueType,
 		JiraEpicProjectKey:    epicProj,
 		JiraEpicIssueTypes:    epicTypes,
 		JiraAuthType:          auth,
 		JiraBoardID:           os.Getenv("JIRA_BOARD_ID"),
 		JiraEpicLinkField:     os.Getenv("JIRA_EPIC_LINK_FIELD"),
+		JiraSprintField:       os.Getenv("JIRA_SPRINT_FIELD"),
 		JiraStoryPointsField:  os.Getenv("JIRA_STORY_POINTS_FIELD"),
 		JiraFixedInBuildField: os.Getenv("JIRA_FIXED_IN_BUILD_FIELD"),
 		JiraFlaggedField:      os.Getenv("JIRA_FLAGGED_FIELD"),
 	}, nil
+}
+
+// PairSprintLanesEnabled reports whether numbered sprint lanes should be grouped.
+func PairSprintLanesEnabled() bool {
+	return envBool("JIRA_TUI_PAIR_SPRINT_LANES", false)
+}
+
+// CodeReviewEnabled reports whether the optional code-review view is enabled.
+func CodeReviewEnabled() bool {
+	return envBool("JIRA_TUI_ENABLE_CODE_REVIEW", false)
+}
+
+// DefectIssueTypes returns issue types eligible for the resolve-defect workflow.
+func DefectIssueTypes() []string {
+	types := parseCommaSeparated(os.Getenv("JIRA_TUI_DEFECT_ISSUE_TYPES"))
+	if len(types) == 0 {
+		return []string{"Bug"}
+	}
+	return types
+}
+
+// CreatedIssueLookbackDays returns the Created view lookback, or zero for no limit.
+func CreatedIssueLookbackDays() int {
+	raw := strings.TrimSpace(os.Getenv("JIRA_TUI_CREATED_LOOKBACK_DAYS"))
+	if raw == "" {
+		return 30
+	}
+	days, err := strconv.Atoi(raw)
+	if err != nil || days < 0 {
+		return 30
+	}
+	return days
+}
+
+func envBool(name string, fallback bool) bool {
+	raw := strings.TrimSpace(os.Getenv(name))
+	if raw == "" {
+		return fallback
+	}
+	value, err := strconv.ParseBool(raw)
+	if err != nil {
+		return fallback
+	}
+	return value
 }
 
 func parseCommaSeparated(s string) []string {

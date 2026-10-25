@@ -33,8 +33,8 @@ func TestIssueEffectiveStoryPoints(t *testing.T) {
 		want  int
 	}{
 		{name: "explicit points", issue: Issue{StoryPoints: &points}, want: 3},
-		{name: "unestimated bug", issue: Issue{IssueType: IssueType{Name: "Bug"}}, want: 1},
-		{name: "unestimated defect", issue: Issue{IssueType: IssueType{Name: "Defect"}}, want: 1},
+		{name: "unestimated bug", issue: Issue{IssueType: IssueType{Name: "Bug"}}, want: 0},
+		{name: "unestimated defect", issue: Issue{IssueType: IssueType{Name: "Defect"}}, want: 0},
 		{name: "unestimated story", issue: Issue{IssueType: IssueType{Name: "Story"}}, want: 0},
 	}
 	for _, test := range tests {
@@ -65,7 +65,6 @@ func TestStatusIsDoneLike(t *testing.T) {
 	}{
 		{name: "done category", status: Status{Name: "Shipped", Category: "Done"}, want: true},
 		{name: "lowercase done category", status: Status{Name: "Shipped", Category: "done"}, want: true},
-		{name: "verified name", status: Status{Name: "Verified"}, want: true},
 		{name: "closed name", status: Status{Name: "Closed"}, want: true},
 		{name: "resolved name", status: Status{Name: "Resolved"}, want: true},
 		{name: "closed lowercase", status: Status{Name: " closed "}, want: true},
@@ -82,21 +81,14 @@ func TestStatusIsDoneLike(t *testing.T) {
 }
 
 func TestStatusIsInReviewLike(t *testing.T) {
-	inQA := Status{Name: "In QA", Category: "In Progress"}
-	if !inQA.IsInReviewLike() {
-		t.Fatal("In QA should be in-review styled")
+	inReview := Status{Name: "In Review", Category: "In Progress"}
+	if !inReview.IsInReviewLike() {
+		t.Fatal("In Review should be in-review styled")
 	}
-	if inQA.IsInProgressLike() {
-		t.Fatal("In QA should not be in-progress styled when review-like")
+	if inReview.IsInProgressLike() {
+		t.Fatal("In Review should not be in-progress styled when review-like")
 	}
 }
 
 func TestStatusStyleOrder(t *testing.T) {
-	inReview := Status{Name: "In Review", Category: "In Progress"}
-	if !inReview.IsInReviewLike() {
-		t.Fatal("In Review should be review-like")
-	}
-	if inReview.IsInProgressLike() {
-		t.Fatal("In Review should not also match in-progress")
-	}
 }

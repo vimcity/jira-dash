@@ -2,13 +2,24 @@ package screens
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/rgaur/jira-tui/internal/api"
+	"github.com/rgaur/jira-tui/internal/config"
 )
 
 // CanResolveDefect reports whether the issue type supports the resolve-defect flow.
 func CanResolveDefect(issue *api.Issue) bool {
-	return issue != nil && issue.IssueType.IsBugLike()
+	if issue == nil {
+		return false
+	}
+	name := strings.TrimSpace(issue.IssueType.Name)
+	for _, configured := range config.DefectIssueTypes() {
+		if strings.EqualFold(name, strings.TrimSpace(configured)) {
+			return true
+		}
+	}
+	return false
 }
 
 // IsResolveLikeTransition reports whether a transition should open the resolve-defect modal.

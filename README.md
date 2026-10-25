@@ -31,7 +31,7 @@ A keyboard-driven terminal UI for Jira: **Dashboard** and **Issues** with full i
    cp .env.example .env
    ```
 
-   Set at least: `JIRA_URL`, `JIRA_EMAIL`, `JIRA_API_TOKEN`, `JIRA_PROJECT_KEY`. Optional: `JIRA_AUTH_TYPE` (`bearer` or `basic`), `JIRA_BOARD_ID`, custom field IDs — see comments in `.env.example`.
+   Set at least: `JIRA_URL`, `JIRA_EMAIL`, `JIRA_API_TOKEN`, `JIRA_PROJECT_KEY`. Optional: `JIRA_AUTH_TYPE` (`bearer` or `basic`), `JIRA_BOARD_ID`, and instance-specific custom field IDs — see comments in `.env.example`.
 
 2. **Build and run**
 
@@ -76,6 +76,16 @@ Requires `go.work` at the repo root (committed on this branch).
 
 **Issues:** `f` / `x` — filter / clear; `v` — open detail (fix versions in detail); Enter — open in browser; and standard detail keys (`e`, `p`, `l`, `c`, `a`, etc.) — see on-screen help.
 
+### Configuration overrides
+
+The app does not assume organization-specific Jira field IDs. Set `JIRA_SPRINT_FIELD`,
+`JIRA_STORY_POINTS_FIELD`, `JIRA_EPIC_LINK_FIELD`, `JIRA_FIXED_IN_BUILD_FIELD`, and
+`JIRA_FLAGGED_FIELD` when those fields are available in your Jira instance. Default and subtask issue types
+can be changed with `JIRA_DEFAULT_ISSUE_TYPE` and `JIRA_SUBTASK_ISSUE_TYPE`. Paired sprint
+lane detection is opt-in with `JIRA_TUI_PAIR_SPRINT_LANES=true`. The resolve-defect workflow
+defaults to the Jira `Bug` issue type and can be extended with `JIRA_TUI_DEFECT_ISSUE_TYPES`.
+The Created view defaults to a 30-day lookback and can be changed with `JIRA_TUI_CREATED_LOOKBACK_DAYS`.
+
 ### Configurable keybindings
 
 Defaults live in `tui/config/keybindings.json`. Override them with a JSON file at
@@ -85,11 +95,10 @@ cover global quit/help, issue copy actions, and dashboard view cycling; modal/ed
 navigation retains its context-specific Vim-style keys.
 
 On list screens: `c` copies the key, `C` the URL, `y` the summary/title, and `D` the description. `t` quickly scopes to the previous, current, and next sprint values. `T` opens a multi-select sprint scope selector.
-Press `t` on the dashboard to cycle Assigned, Created, and Code Review views.
-The Code Review view finds parent issues in your paired active sprints plus the open sprint
+Press `t` on the dashboard to cycle Assigned and Created views. Enable the optional Code Review view
+with `JIRA_TUI_ENABLE_CODE_REVIEW=true`. It finds parent issues in active sprints plus the open sprint
 in the configured review project, then shows them when a subtask is assigned to you and the parent is assigned to
-someone else. Override that project
-with `JIRA_REVIEW_PROJECT_KEY`. If unset, code-review mode is disabled.
+someone else. Set `JIRA_REVIEW_PROJECT_KEY` to include another project.
 
 ---
 

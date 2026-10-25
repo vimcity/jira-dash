@@ -195,9 +195,8 @@ func (client *Client) GetEpic(key string) (*api.Epic, error) {
 func (client *Client) EpicIssues(epicKey string) ([]api.Issue, error) {
 	pk := config.MustQuoteJQLProject(client.projectKey)
 	queries := []string{
-		fmt.Sprintf(`%s AND "Epic Link" = %s`, baseProjectJQL(pk), epicKey),
+		fmt.Sprintf(`%s AND %s = %s`, baseProjectJQL(pk), client.epicLinkJQLField(), epicKey),
 		fmt.Sprintf(`%s AND parent = %s`, baseProjectJQL(pk), epicKey),
-		fmt.Sprintf(`%s AND cf[10014] = %s`, baseProjectJQL(pk), epicKey),
 	}
 	for _, jql := range queries {
 		issues, err := client.SearchIssues(jql, 200)
@@ -206,6 +205,17 @@ func (client *Client) EpicIssues(epicKey string) ([]api.Issue, error) {
 		}
 	}
 	return nil, nil
+}
+
+func (client *Client) epicLinkJQLField() string {
+	field := strings.TrimSpace(client.cfg.JiraEpicLinkField)
+	if field == "" {
+		return `"Epic Link"`
+	}
+	if strings.HasPrefix(field, "customfield_") {
+		return "cf[" + strings.TrimPrefix(field, "customfield_") + "]"
+	}
+	return `"` + strings.ReplaceAll(field, `"`, `\"`) + `"`
 }
 
 func baseProjectJQL(projectTok string) string {

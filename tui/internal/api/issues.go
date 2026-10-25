@@ -193,8 +193,7 @@ func (c *Client) UpdateIssueFlagged(issueKey string, flagged bool) (*Issue, erro
 func (c *Client) CreateSubtask(parentKey, summary string) (*Issue, error) {
 	endpoint := fmt.Sprintf("/api/issues/%s/subtasks", parentKey)
 	payload := map[string]interface{}{
-		"summary":    summary,
-		"issue_type": "Sub-task",
+		"summary": summary,
 	}
 
 	body, err := c.post(endpoint, payload)

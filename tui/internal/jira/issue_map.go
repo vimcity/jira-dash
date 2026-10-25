@@ -29,7 +29,7 @@ func (client *Client) MapIssue(data []byte) (*api.Issue, error) {
 	}
 	f := doc.Fields
 
-	sprintID, sprintName := extractSprint(f)
+	sprintID, sprintName := client.extractSprint(f)
 
 	spField, points := client.extractStoryPoints(f)
 
@@ -103,7 +103,7 @@ func (client *Client) extractFlagged(f map[string]interface{}) bool {
 		candidates = append(candidates, client.flaggedField)
 	}
 	client.mutex.Unlock()
-	candidates = append(candidates, "Flagged", "customfield_10021")
+	candidates = append(candidates, "Flagged")
 
 	for _, key := range candidates {
 		if key == "" {
@@ -234,12 +234,8 @@ func extractIssueType(f map[string]interface{}) api.IssueType {
 	}
 }
 
-func extractSprint(f map[string]interface{}) (id, name string) {
-	candidates := []string{
-		"customfield_10240",
-		"customfield_10020",
-		"customfield_10104",
-	}
+func (client *Client) extractSprint(f map[string]interface{}) (id, name string) {
+	candidates := []string{client.cfg.JiraSprintField}
 	for _, key := range candidates {
 		v, ok := f[key]
 		if !ok || v == nil {
@@ -279,7 +275,6 @@ func (client *Client) extractStoryPoints(f map[string]interface{}) (fieldID stri
 	if client.storyPointsField != "" {
 		candidates = append(candidates, client.storyPointsField)
 	}
-	candidates = append(candidates, "customfield_10016", "customfield_10142")
 
 	for _, key := range candidates {
 		if key == "" {
@@ -319,7 +314,7 @@ func (client *Client) StoryPointsFieldID() string {
 	if client.storyPointsField != "" {
 		return client.storyPointsField
 	}
-	return "customfield_10016"
+	return ""
 }
 
 // EpicLinkFieldID returns the custom field id for epic link writes.
@@ -332,7 +327,7 @@ func (client *Client) EpicLinkFieldID() string {
 	if client.epicLinkField != "" {
 		return client.epicLinkField
 	}
-	return "customfield_10014"
+	return ""
 }
 
 func (client *Client) extractEpic(f map[string]interface{}) (key, name string) {
@@ -345,8 +340,6 @@ func (client *Client) extractEpic(f map[string]interface{}) (key, name string) {
 		candidates = append(candidates, client.epicLinkField)
 	}
 	client.mutex.Unlock()
-	candidates = append(candidates, "customfield_10014", "customfield_10008", "customfield_10100")
-
 	for _, field := range candidates {
 		if field == "" {
 			continue

@@ -142,7 +142,7 @@ func New(jc *jira.Client, cfg *config.Config) http.Handler {
 			return
 		}
 		if body.IssueType == "" {
-			body.IssueType = "Story"
+			body.IssueType = cfg.JiraDefaultIssueType
 		}
 		iss, err := jc.CreateIssue(body.Summary, body.Description, body.IssueType, body.Assignee, body.Priority, body.Labels, body.StoryPoints, body.EpicKey, body.ParentKey)
 		if err != nil {
@@ -194,7 +194,12 @@ func New(jc *jira.Client, cfg *config.Config) http.Handler {
 			fields["labels"] = v
 		}
 		if v, ok := raw["story_points"]; ok && v != nil {
-			fields[jc.StoryPointsFieldID()] = v
+			fieldID := jc.StoryPointsFieldID()
+			if fieldID == "" {
+				writeErr(w, http.StatusInternalServerError, fmt.Errorf("story points field is not configured; set JIRA_STORY_POINTS_FIELD"))
+				return
+			}
+			fields[fieldID] = v
 		}
 		if v, ok := raw["flagged"]; ok {
 			fieldID, err := jc.FlaggedFieldID()
@@ -271,17 +276,7 @@ func New(jc *jira.Client, cfg *config.Config) http.Handler {
 
 	registerSprintRoutes(mux, jc)
 
-	// CORS for local dev
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Access-Control-Allow-Origin", "*")
-		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
-		w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
-		if r.Method == http.MethodOptions {
-			w.WriteHeader(http.StatusNoContent)
-			return
-		}
-		mux.ServeHTTP(w, r)
-	})
+	return mux
 }
 
 func registerIssueSubroutes(mux *http.ServeMux, jc *jira.Client) {
@@ -571,12 +566,12 @@ func registerIssueSubroutes(mux *http.ServeMux, jc *jira.Client) {
 			writeErr(w, http.StatusBadRequest, fmt.Errorf("epic_key required"))
 			return
 		}
-		fields := map[string]interface{}{}
-		if epic == nil {
-			fields[jc.EpicLinkFieldID()] = nil
-		} else {
-			fields[jc.EpicLinkFieldID()] = epic
+		fieldID := jc.EpicLinkFieldID()
+		if fieldID == "" {
+			writeErr(w, http.StatusInternalServerError, fmt.Errorf("epic link field is not configured; set JIRA_EPIC_LINK_FIELD"))
+			return
 		}
+		fields := map[string]interface{}{fieldID: epic}
 		iss, err := jc.UpdateIssue(key, fields)
 		if err != nil {
 			writeErr(w, http.StatusInternalServerError, err)

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/rgaur/jira-tui/internal/api"
+	"github.com/rgaur/jira-tui/internal/config"
 )
 
 var sprintLaneNumberPattern = regexp.MustCompile(`(?i)^(.+?)-(\d+)(\s|$)`)
@@ -28,8 +29,15 @@ func ResolveCurrentScope(client *api.Client) (primary *api.Sprint, siblings []ap
 		return nil, nil, nil, nil
 	}
 
-	primary = pickPrimarySprint(active)
+	pairLanes := config.PairSprintLanesEnabled()
+	primary = &active[0]
+	if pairLanes {
+		primary = pickPrimarySprint(active)
+	}
 	sprintIDs = []string{primary.ID}
+	if !pairLanes {
+		return primary, nil, sprintIDs, nil
+	}
 	seenSibling := map[string]bool{}
 
 	appendSibling := func(sprint api.Sprint) {

@@ -53,17 +53,12 @@ type Issue struct {
 	Attachments   []Attachment `json:"attachments"`
 }
 
-// EffectiveStoryPoints returns explicit story points, or one point for unestimated bugs.
+// EffectiveStoryPoints returns the explicitly configured story-point value.
 func (i Issue) EffectiveStoryPoints() int {
-	if i.StoryPoints != nil {
-		return *i.StoryPoints
-	}
-	switch strings.ToLower(strings.TrimSpace(i.IssueType.Name)) {
-	case "bug", "defect":
-		return 1
-	default:
+	if i.StoryPoints == nil {
 		return 0
 	}
+	return *i.StoryPoints
 }
 
 // Status represents issue status
@@ -84,7 +79,7 @@ func (s Status) IsDoneLike() bool {
 		return true
 	}
 	switch normalizeStatusText(s.Name) {
-	case "completed", "done", "resolved", "accepted", "all approved", "closed", "verified":
+	case "completed", "done", "resolved", "accepted", "closed":
 		return true
 	}
 	return false
@@ -92,11 +87,8 @@ func (s Status) IsDoneLike() bool {
 
 // IsInReviewLike reports whether a status should use in-review styling.
 func (s Status) IsInReviewLike() bool {
-	if strings.TrimSpace(s.Category) == "In Review" {
-		return true
-	}
 	switch normalizeStatusText(s.Name) {
-	case "in qa", "in review", "security review":
+	case "in review":
 		return true
 	}
 	return false
@@ -141,12 +133,6 @@ func (it IssueType) IsSubtask() bool {
 // ShowInIssueTable reports whether issues of this type belong in main issue tables.
 func (it IssueType) ShowInIssueTable() bool {
 	return !it.IsSubtask()
-}
-
-// IsBugLike reports whether issue type should use defect-resolution flow.
-func (it IssueType) IsBugLike() bool {
-	n := strings.ToLower(strings.TrimSpace(it.Name))
-	return n == "bug" || n == "defect"
 }
 
 // User represents a Jira user
