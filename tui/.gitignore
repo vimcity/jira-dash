@@ -1,0 +1,2 @@
+# Local binary if built without -o (repo root prefers ../bin/jira-tui)
+/jira-tui

@@ -1,0 +1,123 @@
+# Jira TUI
+
+A keyboard-driven terminal UI for Jira: **Dashboard** and **Issues** with full issue detail (edit fields, subtasks, comments, transitions, assignee search).
+
+**This project** ships one binary: the TUI plus a small embedded HTTP API that talks to Jira.
+
+---
+
+## Overview
+
+- Vim-style navigation (j/k, u/d, g/G, h/l) and Catppuccin-style theming
+- Issue list with filters and JQL
+- Issue detail: summary, description, points, labels, fix versions, subtasks, comments, status, assignee
+- Loads configuration from a **repository-root** `.env` (see `.env.example`)
+
+---
+
+## Prerequisites
+
+- **Go** 1.25+ (see `tui/go.mod` / `go.work`)
+- Jira Cloud or Server/Data Center with API access (token or basic auth as supported by your instance)
+- **Nerd Font** (recommended for icons)
+
+---
+
+## Quick start
+
+1. **Environment**
+
+   ```bash
+   cp .env.example .env
+   ```
+
+   Set at least: `JIRA_URL`, `JIRA_EMAIL`, `JIRA_API_TOKEN`, `JIRA_PROJECT_KEY`. Optional: `JIRA_AUTH_TYPE` (`bearer` or `basic`), `JIRA_BOARD_ID`, custom field IDs — see comments in `.env.example`.
+
+2. **Build and run**
+
+   From the repository root (uses `go.work`):
+
+   ```bash
+   task run
+   ```
+
+   `task run` builds `./bin/jira-tui`, runs it from the repository root, and uses `.env` from that root directory. If `JIRA_BACKEND_URL` is set, the TUI uses that HTTP API instead of the embedded server.
+
+3. **Optional user profile**
+
+   Copy `config/team.json.example` to `$XDG_CONFIG_HOME/jira-tui/team.json` (or
+   `~/.config/jira-tui/team.json`) to enable team workload statistics. You can
+   also set `JIRA_TUI_TEAM_CONFIG` to an explicit path. Keep real team data
+   outside the repository.
+
+---
+
+## Task reference
+
+| Task        | Description                          |
+|------------|--------------------------------------|
+| `task build`   | Build `bin/jira-tui` from `./tui`    |
+| `task run`     | Build then run the binary            |
+| `task tui`     | Run existing `bin/jira-tui`        |
+| `task clean`   | Remove `bin/*`                      |
+
+Install [Task](https://taskfile.dev/installation/) (e.g. `brew install go-task`).
+
+---
+
+## Manual build (without Task)
+
+```bash
+go build -o bin/jira-tui ./tui/cmd/jira-tui/
+```
+
+Requires `go.work` at the repo root (committed on this branch).
+
+---
+
+## Keyboard shortcuts (summary)
+
+**Global:** Tab — switch screen; `?` — help; `q` — quit.
+
+**Lists:** j/k, u/d, g/G, h/l.
+
+**Issues:** `f` / `x` — filter / clear; `v` — open detail (fix versions in detail); Enter — open in browser; and standard detail keys (`e`, `p`, `l`, `c`, `a`, etc.) — see on-screen help.
+
+### Configurable keybindings
+
+Defaults live in `tui/config/keybindings.json`. Override them with a JSON file at
+`$XDG_CONFIG_HOME/jira-tui/keybindings.json`, or set
+`JIRA_TUI_KEYBINDINGS_FILE` to an explicit path. The configurable bindings currently
+cover global quit/help, issue copy actions, and dashboard view cycling; modal/editor
+navigation retains its context-specific Vim-style keys.
+
+On list screens: `c` copies the key, `C` the URL, `y` the summary/title, and `D` the description. `t` quickly scopes to the previous, current, and next sprint values. `T` opens a multi-select sprint scope selector.
+Press `t` on the dashboard to cycle Assigned, Created, and Code Review views.
+The Code Review view finds parent issues in your paired active sprints plus the open sprint
+in the configured review project, then shows them when a subtask is assigned to you and the parent is assigned to
+someone else. Override that project
+with `JIRA_REVIEW_PROJECT_KEY`. If unset, code-review mode is disabled.
+
+---
+
+## Troubleshooting
+
+- **Auth / URL:** No trailing slash on `JIRA_URL`. Use `JIRA_AUTH_TYPE=bearer` for PAT-style tokens where applicable.
+- **External API:** Set `JIRA_BACKEND_URL` if the embedded server is not used; the TUI defaults to `http://localhost:8000`.
+- **Build:** Run `task build` or `go build` from repo root so the `go.work` module is used.
+
+---
+
+## Project layout
+
+```
+<repository-root>/
+├── go.work              # Go workspace (use ./tui)
+├── tui/
+│   ├── cmd/jira-tui/    # main() entry
+│   └── internal/        # UI, api client, embedded server, Jira client
+├── config/              # Configuration examples
+├── bin/                 # Built binary (gitignored)
+├── Taskfile.yml
+└── .env.example
+```

@@ -1,0 +1,60 @@
+// Package keybindings loads user-configurable TUI keybindings.
+package keybindings
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+)
+
+type Bindings struct {
+	Quit       string `json:"quit"`
+	Help       string `json:"help"`
+	ToggleTab  string `json:"toggle_tab"`
+	CopyKey    string `json:"copy_key"`
+	CopyLink   string `json:"copy_link"`
+	CopyTitle  string `json:"copy_title"`
+	CopyDesc   string `json:"copy_description"`
+	NextView   string `json:"next_view"`
+	OpenIssue  string `json:"open_issue"`
+	ViewDetail string `json:"view_detail"`
+	Subtasks   string `json:"subtasks"`
+	Transition string `json:"transition"`
+	Refresh    string `json:"refresh"`
+}
+
+var current = Bindings{
+	Quit: "q", Help: "?", ToggleTab: "tab", CopyKey: "c", CopyLink: "C",
+	CopyTitle: "y", CopyDesc: "D", NextView: "t", OpenIssue: "enter", ViewDetail: "v",
+	Subtasks: "s", Transition: "m", Refresh: "r",
+}
+
+// Load reads the binding file. Missing files use the checked-in defaults.
+func Load() Bindings {
+	paths := []string{}
+	if explicit := strings.TrimSpace(os.Getenv("JIRA_TUI_KEYBINDINGS_FILE")); explicit != "" {
+		paths = append(paths, explicit)
+	}
+	configHome, err := os.UserConfigDir()
+	if err == nil {
+		paths = append(paths, filepath.Join(configHome, "jira-tui", "keybindings.json"))
+	}
+	paths = append(paths, "config/keybindings.json", "tui/config/keybindings.json")
+	for _, path := range paths {
+		data, readErr := os.ReadFile(path)
+		if readErr != nil {
+			continue
+		}
+		loaded := current
+		if json.Unmarshal(data, &loaded) == nil {
+			current = loaded
+			return current
+		}
+	}
+	return current
+}
+
+func Current() Bindings { return current }
+
+func Is(input, binding string) bool { return binding != "" && input == binding }

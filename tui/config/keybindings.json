@@ -1,0 +1,15 @@
+{
+  "quit": "q",
+  "help": "?",
+  "toggle_tab": "tab",
+  "copy_key": "c",
+  "copy_link": "C",
+  "copy_title": "y",
+  "copy_description": "D",
+  "next_view": "t",
+  "open_issue": "enter",
+  "view_detail": "v",
+  "subtasks": "s",
+  "transition": "m",
+  "refresh": "r"
+}

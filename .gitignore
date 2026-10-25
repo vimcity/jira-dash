@@ -1,0 +1,143 @@
+# Binaries for programs and plugins
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+bin/
+# Root-level local build artifact
+/jira-tui
+dist/  # Build output from build.sh
+
+# TUI test/debug binaries
+tui/tui-*
+
+# Task runner cache
+.task/
+
+# Go test binary, built with `go test -c`
+*.test
+
+# Go coverage files
+*.out
+*.prof
+
+# Go dependency directories
+vendor/
+
+# Accidental local build dir (e.g. `go build` without -o)
+tui/build/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+pip-wheel-metadata/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# Python virtual environments
+venv/
+ENV/
+env/
+.venv
+
+# PyInstaller
+*.manifest
+*.spec
+
+# Unit test / coverage reports
+htmlcov/
+.tox/
+.nox/
+.coverage
+.coverage.*
+.cache
+nosetests.xml
+coverage.xml
+*.cover
+*.py,cover
+.hypothesis/
+.pytest_cache/
+
+# Jupyter Notebook
+.ipynb_checkpoints
+
+# Environment variables and secrets
+.env
+.env.local
+.env.*.local
+*.env
+
+# IDE / Editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Claude Code local settings
+.claude/
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# Logs
+*.log
+logs/
+/tmp/
+*.tmp
+backend/logs/
+backend/.backend.pid
+
+# Debug files
+debug
+debug.test
+
+# Air live reload (Go)
+tmp/
+.air.toml
+
+# Build artifacts
+*.o
+*.a
+
+# Documentation build
+docs/_build/
+site/
+
+# Local development
+.local/
+
+# Testing
+.testcache/
+
+# Temporary files
+*.bak
+*.swp
+*.tmp
+temp/
+team-metadata/
+config/team.json
+
+.pi/

@@ -1,0 +1,9 @@
+{
+  "team_members": [
+    {
+      "username": "user@example.com",
+      "display_name": "Example User",
+      "role": "developer"
+    }
+  ]
+}

@@ -1,0 +1,63 @@
+version: '3'
+
+# Jira TUI — https://taskfile.dev
+# Run tasks from the repository root (go.work includes ./tui).
+
+vars:
+  TUI_DIR: tui
+  BIN_DIR: '{{.HOME}}/.local/bin'
+
+tasks:
+  default:
+    desc: "Show available tasks"
+    cmds:
+      - task --list
+
+  run:
+    desc: "Build and run TUI + embedded API"
+    cmds:
+      - task: build
+      - '{{.BIN_DIR}}/jira-tui'
+
+  tui:
+    desc: "Run TUI binary only (expects .env in repo root)"
+    cmd: '{{.BIN_DIR}}/jira-tui'
+
+  build:
+    desc: "Build TUI binary (go.work + ./tui module)"
+    aliases:
+      - install
+    cmds:
+      - mkdir -p {{.BIN_DIR}}
+      - go build -o {{.BIN_DIR}}/jira-tui ./{{.TUI_DIR}}/cmd/jira-tui/
+    sources:
+      - "{{.TUI_DIR}}/**/*.go"
+    generates:
+      - "{{.BIN_DIR}}/jira-tui"
+
+  setup:
+    desc: "Download Go module dependencies"
+    cmds:
+      - go mod download -C {{.TUI_DIR}}
+
+  clean:
+    desc: "Clean build artifacts"
+    cmds:
+      - rm -f {{.BIN_DIR}}/jira-tui
+      - echo "Removed {{.BIN_DIR}}/jira-tui"
+
+  clear:
+    desc: "Delete TUI cache"
+    cmds:
+      - rm -f "${HOME}/.cache/jira-tui/*"
+      - echo "Cache Cleared"
+
+  status:
+    desc: "Check TUI binary"
+    cmds:
+      - |
+        if [ -f {{.BIN_DIR}}/jira-tui ]; then
+          echo "✓ TUI binary exists"
+        else
+          echo "✗ TUI binary not found (run: task build)"
+        fi
