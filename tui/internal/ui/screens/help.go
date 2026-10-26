@@ -195,6 +195,7 @@ func helpSections(scope HelpScope) []ShortcutSection {
 		{Key: "Enter / v", Desc: "View selected issue details", Tags: []string{"open", "viewer"}},
 		{Key: "t", Desc: "Cycle configured dashboard views", Tags: []string{"view", "dashboard", "cycle"}},
 		{Key: "T", Desc: "Search configured dashboard views", Tags: []string{"view", "dashboard", "search"}},
+		{Key: "P", Desc: "Choose sprint scope for dashboard queries", Tags: []string{"sprint", "scope", "query"}},
 		{Key: "m", Desc: "Change status", Tags: []string{"status", "transition"}},
 		{Key: "K", Desc: "Clone issue", Tags: []string{"clone"}},
 		{Key: "F", Desc: "Toggle flag", Tags: []string{"flag", "blocked"}},

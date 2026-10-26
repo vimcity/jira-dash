@@ -16,13 +16,13 @@
     {
       "id": "my-jql",
       "name": "My Custom View",
-      "jql": "assignee = currentUser() AND statusCategory != Done ORDER BY updated DESC",
+      "jql": "assignee = currentUser() AND {{sprint_scope}} AND statusCategory != Done ORDER BY updated DESC",
       "enabled": true
     },
     {
       "id": "code-review",
-      "name": "Code Review",
-      "resolver": "code_review",
+      "name": "Code Review Tasks",
+      "jql": "assignee = currentUser() AND issuetype in subTaskIssueTypes() AND sprint in openSprints() ORDER BY updated DESC",
       "enabled": false
     }
   ]

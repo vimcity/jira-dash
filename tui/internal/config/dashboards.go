@@ -40,10 +40,10 @@ func DefaultDashboardProfiles() []DashboardProfile {
 			Enabled:  true,
 		},
 		{
-			ID:       "code-review",
-			Name:     "Code Review",
-			Resolver: "code_review",
-			Enabled:  false,
+			ID:      "code-review",
+			Name:    "Code Review Tasks",
+			JQL:     "assignee = currentUser() AND issuetype in subTaskIssueTypes() AND sprint in openSprints() ORDER BY updated DESC",
+			Enabled: false,
 		},
 	}
 }
@@ -118,7 +118,13 @@ func normalizeDashboardProfiles(profiles []DashboardProfile) []DashboardProfile 
 	return out
 }
 
-// ExpandDashboardJQL expands the small set of safe app placeholders.
+// ExpandDashboardJQL expands dashboard placeholders using open sprints.
 func ExpandDashboardJQL(jql, projectKey string) string {
-	return strings.ReplaceAll(jql, "{{project}}", MustQuoteJQLProject(projectKey))
+	return ExpandDashboardJQLWithScope(jql, projectKey, "sprint in openSprints()")
+}
+
+// ExpandDashboardJQLWithScope expands dashboard placeholders with an explicit sprint clause.
+func ExpandDashboardJQLWithScope(jql, projectKey, sprintScope string) string {
+	jql = strings.ReplaceAll(jql, "{{project}}", MustQuoteJQLProject(projectKey))
+	return strings.ReplaceAll(jql, "{{sprint_scope}}", sprintScope)
 }
