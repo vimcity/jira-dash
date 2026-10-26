@@ -39,6 +39,7 @@ type ResolveDefectModal struct {
 	transitionID    string
 	transitionLabel string
 	form            config.TransitionFormProfile
+	fieldOrder      []string
 	validationError string
 
 	showCreateVersionConfirm bool
@@ -79,6 +80,7 @@ func (m *ResolveDefectModal) Show(issue *api.Issue, transitionID string, transit
 	m.transitionID = transitionID
 	m.transitionLabel = transitionLabel
 	m.form = form
+	m.fieldOrder = transitionFormFieldOrder(form)
 	m.validationError = ""
 	m.resolutionPicker.Reset()
 	m.fixVersionPicker.Reset()
@@ -102,6 +104,27 @@ func (m *ResolveDefectModal) Show(issue *api.Issue, transitionID string, transit
 	)
 }
 
+func transitionFormFieldOrder(form config.TransitionFormProfile) []string {
+	order := make([]string, 0, len(form.Fields))
+	for _, field := range form.Fields {
+		switch strings.ToLower(strings.TrimSpace(field.Name)) {
+		case "resolution", "fix_versions", "fixed_in_build", "comment":
+			order = append(order, strings.ToLower(strings.TrimSpace(field.Name)))
+		}
+	}
+	if len(order) == 0 {
+		return []string{"resolution", "fix_versions", "fixed_in_build", "comment"}
+	}
+	return order
+}
+
+func (m *ResolveDefectModal) activeField() string {
+	if m.focusIndex < 0 || m.focusIndex >= len(m.fieldOrder) {
+		return ""
+	}
+	return m.fieldOrder[m.focusIndex]
+}
+
 func (m *ResolveDefectModal) Hide() {
 	m.visible = false
 	m.loading = false
@@ -113,6 +136,7 @@ func (m *ResolveDefectModal) Hide() {
 	m.showCreateVersionConfirm = false
 	m.pendingVersionName = ""
 	m.validationError = ""
+	m.fieldOrder = nil
 }
 
 func (m *ResolveDefectModal) IsVisible() bool {
@@ -178,15 +202,14 @@ func (m *ResolveDefectModal) SetSubmitting(submitting bool) {
 }
 
 func (m *ResolveDefectModal) pickerForFocus() *InlinePicker {
-	switch m.focusIndex {
-	case 0:
+	switch m.activeField() {
+	case "resolution":
 		return m.resolutionPicker
-	case 1:
+	case "fix_versions":
 		return m.fixVersionPicker
+	case "fixed_in_build":
+		return m.fixedBuildPicker
 	default:
-		if m.focusIndex == 2 {
-			return m.fixedBuildPicker
-		}
 		return nil
 	}
 }
@@ -196,18 +219,21 @@ func (m *ResolveDefectModal) focusCurrent() tea.Cmd {
 	m.fixVersionPicker.Blur()
 	m.fixedBuildPicker.Blur()
 	m.commentInput.Blur()
-	if m.focusIndex == 3 {
+	if m.activeField() == "comment" {
 		return m.commentInput.Focus()
 	}
-	return m.pickerForFocus().Focus()
+	if picker := m.pickerForFocus(); picker != nil {
+		return picker.Focus()
+	}
+	return nil
 }
 
 func (m *ResolveDefectModal) moveFocus(delta int) tea.Cmd {
 	m.focusIndex += delta
 	if m.focusIndex < 0 {
-		m.focusIndex = 3
+		m.focusIndex = len(m.fieldOrder) - 1
 	}
-	if m.focusIndex > 3 {
+	if m.focusIndex >= len(m.fieldOrder) {
 		m.focusIndex = 0
 	}
 	return m.focusCurrent()
@@ -306,12 +332,15 @@ func (m *ResolveDefectModal) Update(msg tea.Msg) tea.Cmd {
 	}
 	keyMsg, ok := msg.(tea.KeyMsg)
 	if !ok {
-		if m.focusIndex == 3 {
+		if m.activeField() == "comment" {
 			var cmd tea.Cmd
 			m.commentInput, cmd = m.commentInput.Update(msg)
 			return cmd
 		}
-		return m.pickerForFocus().Update(msg)
+		if picker := m.pickerForFocus(); picker != nil {
+			return picker.Update(msg)
+		}
+		return nil
 	}
 	if m.submitting {
 		return nil
@@ -324,7 +353,7 @@ func (m *ResolveDefectModal) Update(msg tea.Msg) tea.Cmd {
 		m.Hide()
 		return nil
 	case "q":
-		if m.focusIndex == 3 {
+		if m.activeField() == "comment" {
 			var cmd tea.Cmd
 			m.commentInput, cmd = m.commentInput.Update(msg)
 			return cmd
@@ -332,46 +361,47 @@ func (m *ResolveDefectModal) Update(msg tea.Msg) tea.Cmd {
 		m.Hide()
 		return nil
 	case "tab":
-		if m.focusIndex == 3 {
+		if m.activeField() == "comment" {
 			return m.moveFocus(1)
 		}
-		m.pickerForFocus().AcceptSuggestion()
-		if m.focusIndex == 1 {
+		if picker := m.pickerForFocus(); picker != nil {
+			picker.AcceptSuggestion()
+		}
+		if m.activeField() == "fix_versions" {
 			m.fixedBuildPicker.SetChoices(buildFixedInBuildSuggestions(m.issue.Key, m.fixVersionPicker.Value()))
 		}
 		return m.moveFocus(1)
 	case "shift+tab":
 		return m.moveFocus(-1)
 	case "enter":
-		if m.focusIndex == 3 {
+		if m.activeField() == "comment" {
 			var cmd tea.Cmd
 			m.commentInput, cmd = m.commentInput.Update(msg)
 			return cmd
 		}
-		if m.focusIndex == 2 {
-			return m.moveFocus(1)
+		if picker := m.pickerForFocus(); picker != nil {
+			picker.AcceptSuggestion()
 		}
-		m.pickerForFocus().AcceptSuggestion()
-		if m.focusIndex == 1 {
+		if m.activeField() == "fix_versions" {
 			m.fixedBuildPicker.SetChoices(buildFixedInBuildSuggestions(m.issue.Key, m.fixVersionPicker.Value()))
 		}
 		return m.moveFocus(1)
 	case "ctrl+s":
-		if m.focusIndex == 3 {
-			return m.submitCmd()
-		}
-		return nil
+		return m.submitCmd()
 	default:
-		if m.focusIndex == 3 {
+		if m.activeField() == "comment" {
 			var cmd tea.Cmd
 			m.commentInput, cmd = m.commentInput.Update(msg)
 			return cmd
 		}
-		cmd := m.pickerForFocus().Update(msg)
-		if m.focusIndex == 1 {
-			m.fixedBuildPicker.SetChoices(buildFixedInBuildSuggestions(m.issue.Key, m.fixVersionPicker.Value()))
+		if picker := m.pickerForFocus(); picker != nil {
+			cmd := picker.Update(msg)
+			if m.activeField() == "fix_versions" {
+				m.fixedBuildPicker.SetChoices(buildFixedInBuildSuggestions(m.issue.Key, m.fixVersionPicker.Value()))
+			}
+			return cmd
 		}
-		return cmd
+		return nil
 	}
 }
 
@@ -403,16 +433,27 @@ func (m *ResolveDefectModal) View() string {
 		b.WriteString(styles.Subtle.Render("Loading fix versions and resolutions..."))
 		return modalStyle.Render(b.String())
 	}
-	b.WriteString(renderResolveField("Resolve status", styles.Subtle.Render(m.transitionLabel), false))
+	b.WriteString(renderResolveField("Transition", styles.Subtle.Render(m.transitionLabel), false))
 	b.WriteString("\n")
-	b.WriteString(renderResolveField("Resolution", m.resolutionPicker.View(), m.focusIndex == 0))
+	for _, field := range m.fieldOrder {
+		var label, body string
+		switch field {
+		case "resolution":
+			label, body = "Resolution", m.resolutionPicker.View()
+		case "fix_versions":
+			label, body = "Fix version", m.fixVersionPicker.View()
+		case "fixed_in_build":
+			label, body = "Fixed in build", m.fixedBuildPicker.View()
+		case "comment":
+			label, body = "Comment", m.commentInput.View()
+		}
+		if label == "" {
+			continue
+		}
+		b.WriteString(renderResolveField(label, body, m.activeField() == field))
+		b.WriteString("\n")
+	}
 	b.WriteString("\n")
-	b.WriteString(renderResolveField("Fix version", m.fixVersionPicker.View(), m.focusIndex == 1))
-	b.WriteString("\n")
-	b.WriteString(renderResolveField("Fixed in build", m.fixedBuildPicker.View(), m.focusIndex == 2))
-	b.WriteString("\n")
-	b.WriteString(renderResolveField("Comment", m.commentInput.View(), m.focusIndex == 3))
-	b.WriteString("\n\n")
 	if m.validationError != "" {
 		b.WriteString(styles.Error.Render(m.validationError) + "\n")
 	}
