@@ -117,6 +117,11 @@ func FromEnv() (*Config, error) {
 	}, nil
 }
 
+// ResolveDefectEnabled reports whether the optional resolve-defect workflow is enabled.
+func ResolveDefectEnabled() bool {
+	return envBool("JIRA_TUI_ENABLE_RESOLVE_DEFECT", false)
+}
+
 // DefectIssueTypes returns issue types eligible for the resolve-defect workflow.
 func DefectIssueTypes() []string {
 	types := parseCommaSeparated(os.Getenv("JIRA_TUI_DEFECT_ISSUE_TYPES"))

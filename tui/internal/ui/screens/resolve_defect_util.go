@@ -10,7 +10,7 @@ import (
 
 // CanResolveDefect reports whether the issue type supports the resolve-defect flow.
 func CanResolveDefect(issue *api.Issue) bool {
-	if issue == nil {
+	if !config.ResolveDefectEnabled() || issue == nil {
 		return false
 	}
 	name := strings.TrimSpace(issue.IssueType.Name)
