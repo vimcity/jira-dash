@@ -86,9 +86,10 @@ func (client *Client) GetTransitions(issueKey string) ([]api.Transition, error) 
 	}
 	var resp struct {
 		Transitions []struct {
-			ID   string `json:"id"`
-			Name string `json:"name"`
-			To   struct {
+			ID     string                         `json:"id"`
+			Name   string                         `json:"name"`
+			Fields map[string]api.TransitionField `json:"fields"`
+			To     struct {
 				ID             string `json:"id"`
 				Name           string `json:"name"`
 				StatusCategory struct {
@@ -96,7 +97,6 @@ func (client *Client) GetTransitions(issueKey string) ([]api.Transition, error) 
 				} `json:"statusCategory"`
 			} `json:"to"`
 		} `json:"transitions"`
-		Fields map[string]interface{} `json:"fields"`
 	}
 	if err := json.Unmarshal(body, &resp); err != nil {
 		return nil, err
@@ -112,6 +112,7 @@ func (client *Client) GetTransitions(issueKey string) ([]api.Transition, error) 
 				Name:     toName,
 				Category: tr.To.StatusCategory.Name,
 			},
+			Fields: tr.Fields,
 		})
 	}
 	return out, nil

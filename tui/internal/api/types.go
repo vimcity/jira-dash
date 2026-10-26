@@ -153,11 +153,20 @@ type Sprint struct {
 	EndDate   *time.Time `json:"end_date"`
 }
 
-// Transition represents an available status transition
+// TransitionField describes a field Jira exposes on a transition screen.
+type TransitionField struct {
+	Required      bool                     `json:"required"`
+	Name          string                   `json:"name"`
+	Schema        map[string]interface{}   `json:"schema,omitempty"`
+	AllowedValues []map[string]interface{} `json:"allowedValues,omitempty"`
+}
+
+// Transition represents an available status transition.
 type Transition struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
-	To   Status `json:"to"`
+	ID     string                     `json:"id"`
+	Name   string                     `json:"name"`
+	To     Status                     `json:"to"`
+	Fields map[string]TransitionField `json:"fields,omitempty"`
 }
 
 // IsResolveLike reports whether transition looks like a resolve/close/done transition.

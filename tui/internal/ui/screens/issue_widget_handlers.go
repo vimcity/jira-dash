@@ -95,7 +95,7 @@ func CmdTransitionIssueDirect(client *api.Client, issueKey, transitionID string)
 func CmdTransitionIssueFromModal(env IssueWidgetEnv, msg widgets.TransitionIssueFromModalCmd) tea.Cmd {
 	issue := env.SelectedIssue()
 	if issue != nil && issue.Key == msg.IssueKey {
-		if form, ok := FindTransitionForm(issue, msg.TransitionName, msg.ToStatusName); ok {
+		if form, ok := FindTransitionForm(issue, msg.Transition); ok {
 			env.ResolveDefectModal.SetWidth(env.Width)
 			return env.ResolveDefectModal.Show(issue, msg.TransitionID, FormatTransitionLabel(msg.TransitionName, msg.ToStatusName), form)
 		}

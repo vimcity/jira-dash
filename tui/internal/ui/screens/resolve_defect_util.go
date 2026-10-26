@@ -2,31 +2,64 @@ package screens
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/rgaur/jira-tui/internal/api"
 	"github.com/rgaur/jira-tui/internal/config"
 )
 
-// FindTransitionForm returns the configured form for an issue transition.
-func FindTransitionForm(issue *api.Issue, transitionName, toStatusName string) (config.TransitionFormProfile, bool) {
+// FindTransitionForm returns a configured form or one synthesized from Jira's transition metadata.
+func FindTransitionForm(issue *api.Issue, transition api.Transition) (config.TransitionFormProfile, bool) {
 	if issue == nil {
 		return config.TransitionFormProfile{}, false
 	}
-	forms, err := config.LoadTransitionForms()
-	if err != nil {
-		return config.TransitionFormProfile{}, false
-	}
-	for _, form := range forms {
-		if form.Matches(issue.IssueType.Name, transitionName, toStatusName) {
-			return form, true
+	if forms, err := config.LoadTransitionForms(); err == nil {
+		for _, form := range forms {
+			if form.Matches(issue.IssueType.Name, transition.Name, transition.To.Name) {
+				return form, true
+			}
 		}
 	}
-	return config.TransitionFormProfile{}, false
+	return transitionFormFromMetadata(transition)
+}
+
+func transitionFormFromMetadata(transition api.Transition) (config.TransitionFormProfile, bool) {
+	if len(transition.Fields) == 0 {
+		return config.TransitionFormProfile{}, false
+	}
+	fields := make([]config.TransitionFormField, 0, len(transition.Fields))
+	for key, metadata := range transition.Fields {
+		name := strings.ToLower(strings.TrimSpace(key + " " + metadata.Name))
+		field := ""
+		switch {
+		case strings.Contains(name, "resolution"):
+			field = "resolution"
+		case strings.Contains(name, "fixversion") || strings.Contains(name, "fix version"):
+			field = "fix_versions"
+		case strings.Contains(name, "comment"):
+			field = "comment"
+		default:
+			if metadata.Required {
+				return config.TransitionFormProfile{}, false
+			}
+			continue
+		}
+		fields = append(fields, config.TransitionFormField{Name: field, Required: metadata.Required})
+	}
+	if len(fields) == 0 {
+		return config.TransitionFormProfile{}, false
+	}
+	return config.TransitionFormProfile{
+		ID:      "jira-metadata-" + transition.ID,
+		Name:    "Complete transition",
+		Enabled: true,
+		Fields:  fields,
+	}, true
 }
 
 // CanResolveDefect remains as a compatibility helper for callers using the old name.
 func CanResolveDefect(issue *api.Issue) bool {
-	_, ok := FindTransitionForm(issue, "resolve", "done")
+	_, ok := FindTransitionForm(issue, api.Transition{Name: "resolve", To: api.Status{Name: "done"}})
 	return ok
 }
 

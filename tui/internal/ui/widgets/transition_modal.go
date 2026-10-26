@@ -32,6 +32,7 @@ type LoadTransitionsForModalCmd struct {
 
 type TransitionIssueFromModalCmd struct {
 	IssueKey       string
+	Transition     api.Transition
 	TransitionID   string
 	TransitionName string
 	ToStatusName   string
@@ -114,6 +115,7 @@ func (m *TransitionModal) Update(msg tea.KeyMsg) tea.Cmd {
 			return func() tea.Msg {
 				return TransitionIssueFromModalCmd{
 					IssueKey:       m.issueKey,
+					Transition:     transition,
 					TransitionID:   transition.ID,
 					TransitionName: transition.Name,
 					ToStatusName:   transition.To.Name,
