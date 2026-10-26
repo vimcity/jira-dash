@@ -2,27 +2,35 @@ package screens
 
 import (
 	"fmt"
-	"strings"
 
 	"github.com/rgaur/jira-tui/internal/api"
 	"github.com/rgaur/jira-tui/internal/config"
 )
 
-// CanResolveDefect reports whether the issue type supports the resolve-defect flow.
-func CanResolveDefect(issue *api.Issue) bool {
-	if !config.ResolveDefectEnabled() || issue == nil {
-		return false
+// FindTransitionForm returns the configured form for an issue transition.
+func FindTransitionForm(issue *api.Issue, transitionName, toStatusName string) (config.TransitionFormProfile, bool) {
+	if issue == nil {
+		return config.TransitionFormProfile{}, false
 	}
-	name := strings.TrimSpace(issue.IssueType.Name)
-	for _, configured := range config.DefectIssueTypes() {
-		if strings.EqualFold(name, strings.TrimSpace(configured)) {
-			return true
+	forms, err := config.LoadTransitionForms()
+	if err != nil {
+		return config.TransitionFormProfile{}, false
+	}
+	for _, form := range forms {
+		if form.Matches(issue.IssueType.Name, transitionName, toStatusName) {
+			return form, true
 		}
 	}
-	return false
+	return config.TransitionFormProfile{}, false
 }
 
-// IsResolveLikeTransition reports whether a transition should open the resolve-defect modal.
+// CanResolveDefect remains as a compatibility helper for callers using the old name.
+func CanResolveDefect(issue *api.Issue) bool {
+	_, ok := FindTransitionForm(issue, "resolve", "done")
+	return ok
+}
+
+// IsResolveLikeTransition reports whether a transition resembles a configured resolve action.
 func IsResolveLikeTransition(transitionName, toStatusName string) bool {
 	return api.Transition{Name: transitionName, To: api.Status{Name: toStatusName}}.IsResolveLike()
 }

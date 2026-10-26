@@ -1,0 +1,17 @@
+{
+  "transition_forms": [
+    {
+      "id": "resolve",
+      "name": "Resolve issue",
+      "enabled": true,
+      "issue_types": ["Bug"],
+      "transition_matches": ["resolve", "close", "done"],
+      "fields": [
+        {"name": "resolution", "required": true},
+        {"name": "fix_versions"},
+        {"name": "fixed_in_build"},
+        {"name": "comment"}
+      ]
+    }
+  ]
+}

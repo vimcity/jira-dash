@@ -8,6 +8,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/rgaur/jira-tui/internal/api"
+	"github.com/rgaur/jira-tui/internal/config"
 	"github.com/rgaur/jira-tui/internal/ui/styles"
 )
 
@@ -37,6 +38,8 @@ type ResolveDefectModal struct {
 	pendingLoads    int
 	transitionID    string
 	transitionLabel string
+	form            config.TransitionFormProfile
+	validationError string
 
 	showCreateVersionConfirm bool
 	pendingVersionName       string
@@ -65,7 +68,7 @@ func NewResolveDefectModal() *ResolveDefectModal {
 	}
 }
 
-func (m *ResolveDefectModal) Show(issue *api.Issue, transitionID string, transitionLabel string) tea.Cmd {
+func (m *ResolveDefectModal) Show(issue *api.Issue, transitionID string, transitionLabel string, form config.TransitionFormProfile) tea.Cmd {
 	m.visible = true
 	m.issue = issue
 	m.loading = true
@@ -75,6 +78,8 @@ func (m *ResolveDefectModal) Show(issue *api.Issue, transitionID string, transit
 	m.versionByName = map[string]string{}
 	m.transitionID = transitionID
 	m.transitionLabel = transitionLabel
+	m.form = form
+	m.validationError = ""
 	m.resolutionPicker.Reset()
 	m.fixVersionPicker.Reset()
 	m.fixedBuildPicker.Reset()
@@ -107,6 +112,7 @@ func (m *ResolveDefectModal) Hide() {
 	m.transitionLabel = ""
 	m.showCreateVersionConfirm = false
 	m.pendingVersionName = ""
+	m.validationError = ""
 }
 
 func (m *ResolveDefectModal) IsVisible() bool {
@@ -252,6 +258,23 @@ func (m *ResolveDefectModal) submitCmd() tea.Cmd {
 		return nil
 	}
 	versionID, versionName := m.resolveFixVersion()
+	if m.form.RequiredField("resolution") && strings.TrimSpace(m.resolutionPicker.Value()) == "" {
+		m.validationError = "Resolution is required"
+		return nil
+	}
+	if m.form.RequiredField("fix_versions") && versionID == "" && versionName == "" {
+		m.validationError = "Fix version is required"
+		return nil
+	}
+	if m.form.RequiredField("fixed_in_build") && strings.TrimSpace(m.fixedBuildPicker.Value()) == "" {
+		m.validationError = "Fixed-in-build value is required"
+		return nil
+	}
+	if m.form.RequiredField("comment") && strings.TrimSpace(m.commentInput.Value()) == "" {
+		m.validationError = "Comment is required"
+		return nil
+	}
+	m.validationError = ""
 	if versionName != "" {
 		m.showCreateVersionConfirm = true
 		m.pendingVersionName = versionName
@@ -370,7 +393,11 @@ func (m *ResolveDefectModal) View() string {
 		Width(modalWidth).
 		Background(styles.ColorBase)
 	var b strings.Builder
-	b.WriteString(lipgloss.NewStyle().Bold(true).Foreground(styles.ColorBlue).Render(fmt.Sprintf("Resolve Defect %s", m.issue.Key)))
+	title := m.form.Name
+	if title == "" {
+		title = "Complete Transition"
+	}
+	b.WriteString(lipgloss.NewStyle().Bold(true).Foreground(styles.ColorBlue).Render(fmt.Sprintf("%s %s", title, m.issue.Key)))
 	b.WriteString("\n\n")
 	if m.loading {
 		b.WriteString(styles.Subtle.Render("Loading fix versions and resolutions..."))
@@ -386,8 +413,11 @@ func (m *ResolveDefectModal) View() string {
 	b.WriteString("\n")
 	b.WriteString(renderResolveField("Comment", m.commentInput.View(), m.focusIndex == 3))
 	b.WriteString("\n\n")
+	if m.validationError != "" {
+		b.WriteString(styles.Error.Render(m.validationError) + "\n")
+	}
 	if m.submitting {
-		b.WriteString(styles.Subtle.Render("Resolving defect..."))
+		b.WriteString(styles.Subtle.Render("Applying transition..."))
 	} else {
 		b.WriteString(styles.Subtle.Render("Tab/Shift+Tab: Next field • Enter: Next • Ctrl+S: Submit • Esc: Cancel"))
 	}

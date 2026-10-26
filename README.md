@@ -87,9 +87,10 @@ views and `T` opens a fuzzy view selector. JQL profiles may use `{{project}}` an
 The app does not assume organization-specific Jira field IDs. Set `JIRA_SPRINT_FIELD`,
 `JIRA_STORY_POINTS_FIELD`, `JIRA_EPIC_LINK_FIELD`, `JIRA_FIXED_IN_BUILD_FIELD`, and
 `JIRA_FLAGGED_FIELD` when those fields are available in your Jira instance. Default and subtask issue types
-can be changed with `JIRA_DEFAULT_ISSUE_TYPE` and `JIRA_SUBTASK_ISSUE_TYPE`. The optional resolve-defect workflow is disabled by default. Enable it with
-`JIRA_TUI_ENABLE_RESOLVE_DEFECT=true`; it defaults to the Jira `Bug` issue type and can be extended with
-`JIRA_TUI_DEFECT_ISSUE_TYPES`.
+can be changed with `JIRA_DEFAULT_ISSUE_TYPE` and `JIRA_SUBTASK_ISSUE_TYPE`. Transition forms are configured in `config/transition-forms.json.example`. Copy it to
+`~/.config/jira-tui/transition-forms.json` or set `JIRA_TUI_TRANSITION_FORMS_FILE`. Forms define
+issue types, transition/status matchers, and required fields. The legacy resolve form is disabled by
+default; `JIRA_TUI_ENABLE_RESOLVE_DEFECT=true` enables its default profile.
 The Created view defaults to a 30-day lookback and can be changed with `JIRA_TUI_CREATED_LOOKBACK_DAYS`.
 
 ### Configurable keybindings

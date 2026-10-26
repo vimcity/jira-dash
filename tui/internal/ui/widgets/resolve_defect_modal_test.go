@@ -5,6 +5,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/rgaur/jira-tui/internal/api"
+	"github.com/rgaur/jira-tui/internal/config"
 )
 
 func TestBuildFixedInBuildSuggestions(t *testing.T) {
@@ -27,7 +28,7 @@ func TestBuildFixedInBuildSuggestions(t *testing.T) {
 func TestResolveDefectModalQTypesInCommentField(t *testing.T) {
 	modal := NewResolveDefectModal()
 	modal.SetWidth(80)
-	modal.Show(&api.Issue{Key: "EXAMPLE-1"}, "1", "Resolve")
+	modal.Show(&api.Issue{Key: "EXAMPLE-1"}, "1", "Resolve", config.TransitionFormProfile{})
 	modal.focusIndex = 3
 	modal.commentInput.Focus()
 
