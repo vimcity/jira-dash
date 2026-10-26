@@ -12,8 +12,7 @@ import (
 	"github.com/rgaur/jira-tui/internal/sprintscope"
 )
 
-// openSprintJQL scopes issues to the logical current sprint, including numbered
-// sibling lanes when they are active for the same window.
+// openSprintJQL scopes issues to the selected sprint IDs, or open sprints by default.
 func openSprintJQL(projectKey string, sprintIDs []string) string {
 	clauses := []string{sprintscope.SprintInClause(sprintIDs), api.ExcludeSubtasksJQLClause}
 	if pk := projectKey; pk != "" {
@@ -58,7 +57,7 @@ func (i *Issues) loadSprintScopeOptions(quick bool) tea.Cmd {
 		if err != nil {
 			return sprintScopeLoadedMsg{quick: quick, err: err}
 		}
-		_, _, currentIDs, scopeErr := sprintscope.ResolveCurrentScope(i.apiClient)
+		_, currentIDs, scopeErr := sprintscope.ResolveCurrentScope(i.apiClient)
 		if scopeErr != nil {
 			return sprintScopeLoadedMsg{quick: quick, err: scopeErr}
 		}

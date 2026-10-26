@@ -2,7 +2,7 @@ package issues
 
 import "testing"
 
-func TestOpenSprintJQLUsesPairedSprintIDs(t *testing.T) {
+func TestOpenSprintJQLUsesSelectedSprintIDs(t *testing.T) {
 	got := openSprintJQL("EXAMPLE", []string{"101", "102"})
 	want := "project = EXAMPLE AND sprint in (101, 102) AND issuetype not in subTaskIssueTypes() ORDER BY updated DESC"
 	if got != want {

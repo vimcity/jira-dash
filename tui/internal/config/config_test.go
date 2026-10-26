@@ -7,13 +7,9 @@ import (
 )
 
 func TestBehaviorOverrides(t *testing.T) {
-	t.Setenv("JIRA_TUI_PAIR_SPRINT_LANES", "true")
 	t.Setenv("JIRA_TUI_DEFECT_ISSUE_TYPES", "Bug,Defect")
 	t.Setenv("JIRA_TUI_CREATED_LOOKBACK_DAYS", "42")
 
-	if !PairSprintLanesEnabled() {
-		t.Fatal("expected sprint pairing override to be enabled")
-	}
 	if got := DefectIssueTypes(); len(got) != 2 || got[1] != "Defect" {
 		t.Fatalf("DefectIssueTypes() = %v, want [Bug Defect]", got)
 	}
@@ -23,13 +19,9 @@ func TestBehaviorOverrides(t *testing.T) {
 }
 
 func TestBehaviorDefaults(t *testing.T) {
-	t.Setenv("JIRA_TUI_PAIR_SPRINT_LANES", "")
 	t.Setenv("JIRA_TUI_DEFECT_ISSUE_TYPES", "")
 	t.Setenv("JIRA_TUI_CREATED_LOOKBACK_DAYS", "")
 
-	if PairSprintLanesEnabled() {
-		t.Fatal("expected sprint pairing to be disabled by default")
-	}
 	if got := DefectIssueTypes(); len(got) != 1 || got[0] != "Bug" {
 		t.Fatalf("DefectIssueTypes() = %v, want [Bug]", got)
 	}

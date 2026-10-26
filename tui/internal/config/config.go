@@ -117,11 +117,6 @@ func FromEnv() (*Config, error) {
 	}, nil
 }
 
-// PairSprintLanesEnabled reports whether numbered sprint lanes should be grouped.
-func PairSprintLanesEnabled() bool {
-	return envBool("JIRA_TUI_PAIR_SPRINT_LANES", false)
-}
-
 // DefectIssueTypes returns issue types eligible for the resolve-defect workflow.
 func DefectIssueTypes() []string {
 	types := parseCommaSeparated(os.Getenv("JIRA_TUI_DEFECT_ISSUE_TYPES"))

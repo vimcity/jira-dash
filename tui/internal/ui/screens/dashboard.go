@@ -30,10 +30,9 @@ type dashboardCacheLoadedMsg struct {
 // Three separate messages — one per parallel JQL query.
 // The dashboard merges them when all three have arrived.
 type assignedIssuesLoadedMsg struct {
-	issues   []api.Issue
-	sprint   *api.Sprint
-	siblings []api.Sprint
-	err      error
+	issues []api.Issue
+	sprint *api.Sprint
+	err    error
 }
 
 type createdIssuesLoadedMsg struct {
@@ -54,9 +53,8 @@ type dashboardSprintScopeLoadedMsg struct {
 }
 
 type activeSprintLoadedMsg struct {
-	sprint   *api.Sprint
-	siblings []api.Sprint
-	err      error
+	sprint *api.Sprint
+	err    error
 }
 
 type Dashboard struct {
@@ -66,15 +64,14 @@ type Dashboard struct {
 	spinner   spinner.Model
 
 	// State
-	loading        bool
-	dataLoaded     bool // Track if data has been loaded at least once
-	err            error
-	currentUser    *api.User
-	activeSprint   *api.Sprint  // Primary active sprint from API (source of truth)
-	siblingSprints []api.Sprint // Numbered sibling sprint lanes alongside the primary sprint
-	myIssues       []api.Issue
-	sprintIssues   []api.Issue // Issues assigned to me in active sprint
-	createdByMe    []api.Issue // Issues returned by the Created dashboard profile
+	loading      bool
+	dataLoaded   bool // Track if data has been loaded at least once
+	err          error
+	currentUser  *api.User
+	activeSprint *api.Sprint // Active sprint from API (source of truth)
+	myIssues     []api.Issue
+	sprintIssues []api.Issue // Issues assigned to me in active sprint
+	createdByMe  []api.Issue // Issues returned by the Created dashboard profile
 
 	// Issue fetch tracking — merge only after both JQL queries complete.
 	createdFetchDone  bool
@@ -266,7 +263,7 @@ func (d *Dashboard) loadDashboardSprintScope() tea.Cmd {
 		if err != nil {
 			return dashboardSprintScopeLoadedMsg{err: err}
 		}
-		_, _, currentIDs, scopeErr := sprintscope.ResolveCurrentScope(d.apiClient)
+		_, currentIDs, scopeErr := sprintscope.ResolveCurrentScope(d.apiClient)
 		if scopeErr != nil {
 			return dashboardSprintScopeLoadedMsg{err: scopeErr}
 		}
@@ -307,10 +304,8 @@ func (d *Dashboard) loadDashboardProfile(profile config.DashboardProfile) tea.Cm
 
 func (d *Dashboard) Init() tea.Cmd {
 	// Cache I/O is a command so Bubble Tea can paint the shell before disk work.
-	// Created issues do not depend on sprint scope. Assigned issues must wait until
-	// loadActiveSprint resolves sibling lanes that Jira may report in "future" —
-	// firing both ResolveCurrentScope calls in parallel on cold start can otherwise
-	// leave assigned JQL scoped to one lane while the stats panel shows both lanes.
+	// Created issues do not depend on sprint scope. Assigned issues wait for the
+	// active sprint lookup so their default JQL has an explicit sprint scope.
 	d.loading = true
 	d.resetIssueFetchTracking()
 
@@ -327,11 +322,10 @@ const dashboardCacheSchemaVersion = 10
 
 // dashboardCache is the structure we save to/load from disk
 type dashboardCache struct {
-	SchemaVersion  int          `json:"schema_version,omitempty"`
-	User           *api.User    `json:"user"`
-	ActiveSprint   *api.Sprint  `json:"active_sprint,omitempty"`
-	SiblingSprints []api.Sprint `json:"sibling_sprints,omitempty"`
-	Issues         []api.Issue  `json:"issues"`
+	SchemaVersion int         `json:"schema_version,omitempty"`
+	User          *api.User   `json:"user"`
+	ActiveSprint  *api.Sprint `json:"active_sprint,omitempty"`
+	Issues        []api.Issue `json:"issues"`
 	// AssignedSprintSplit + AssignedSprint preserve all current-sprint rows when sprint_name is empty
 	// in API payloads (unmapped custom field), including teammates for compact workload stats.
 	AssignedSprintSplit bool        `json:"assigned_sprint_split,omitempty"`
@@ -355,7 +349,6 @@ func (d *Dashboard) applyCache(cache dashboardCache) {
 
 	d.currentUser = cache.User
 	d.activeSprint = cache.ActiveSprint
-	d.siblingSprints = append([]api.Sprint(nil), cache.SiblingSprints...)
 	d.myIssues = cache.Issues
 	if cache.AssignedSprintSplit {
 		d.assignedSprintJQL = cache.AssignedSprint
@@ -371,11 +364,10 @@ func (d *Dashboard) applyCache(cache dashboardCache) {
 // saveToCache saves current data to disk cache for next startup
 func (d *Dashboard) saveToCache() {
 	cache := dashboardCache{
-		SchemaVersion:  dashboardCacheSchemaVersion,
-		User:           d.currentUser,
-		ActiveSprint:   d.activeSprint,
-		SiblingSprints: append([]api.Sprint(nil), d.siblingSprints...),
-		Issues:         d.myIssues,
+		SchemaVersion: dashboardCacheSchemaVersion,
+		User:          d.currentUser,
+		ActiveSprint:  d.activeSprint,
+		Issues:        d.myIssues,
 	}
 	if d.sprintAssignTrustsJQL {
 		cache.AssignedSprintSplit = true
@@ -422,20 +414,19 @@ func (d *Dashboard) maybeMergeIssues() {
 func (d *Dashboard) loadAssignedIssues(resolveScope bool) tea.Cmd {
 	return func() tea.Msg {
 		var primary *api.Sprint
-		var siblings []api.Sprint
 		var sprintIDs []string
 		var scopeErr error
 
 		if len(d.sprintScopeIDs) > 0 {
 			sprintIDs = append([]string(nil), d.sprintScopeIDs...)
 			primary = d.activeSprint
-			siblings = append([]api.Sprint(nil), d.siblingSprints...)
 		} else if resolveScope || d.activeSprint == nil {
-			primary, siblings, sprintIDs, scopeErr = sprintscope.ResolveCurrentScope(d.apiClient)
+			primary, sprintIDs, scopeErr = sprintscope.ResolveCurrentScope(d.apiClient)
 		} else {
 			primary = d.activeSprint
-			siblings = append([]api.Sprint(nil), d.siblingSprints...)
-			sprintIDs = sprintscope.SprintIDs(primary, siblings)
+			if primary != nil {
+				sprintIDs = []string{primary.ID}
+			}
 		}
 
 		jql := ""
@@ -452,12 +443,7 @@ func (d *Dashboard) loadAssignedIssues(resolveScope bool) tea.Cmd {
 		if scopeErr != nil && err == nil {
 			err = scopeErr
 		}
-		return assignedIssuesLoadedMsg{
-			issues:   issues,
-			sprint:   primary,
-			siblings: siblings,
-			err:      err,
-		}
+		return assignedIssuesLoadedMsg{issues: issues, sprint: primary, err: err}
 	}
 }
 
@@ -508,8 +494,8 @@ func (d *Dashboard) mergeIssues() {
 
 func (d *Dashboard) loadActiveSprint() tea.Cmd {
 	return func() tea.Msg {
-		primary, siblings, _, err := sprintscope.ResolveCurrentScope(d.apiClient)
-		return activeSprintLoadedMsg{sprint: primary, siblings: siblings, err: err}
+		primary, _, err := sprintscope.ResolveCurrentScope(d.apiClient)
+		return activeSprintLoadedMsg{sprint: primary, err: err}
 	}
 }
 
@@ -828,7 +814,6 @@ func (d *Dashboard) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		d.partialAssigned = msg.issues
 		if msg.sprint != nil {
 			d.activeSprint = msg.sprint
-			d.siblingSprints = append([]api.Sprint(nil), msg.siblings...)
 		}
 		if msg.err != nil {
 			d.err = msg.err
@@ -850,7 +835,6 @@ func (d *Dashboard) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			// (dashboard still works without sprint info)
 		} else {
 			d.activeSprint = msg.sprint
-			d.siblingSprints = append([]api.Sprint(nil), msg.siblings...)
 			if d.dataLoaded {
 				d.saveToCache()
 			}
@@ -1341,18 +1325,13 @@ func (d *Dashboard) renderStats() string {
 		return ""
 	}
 
-	sprintNames := make([]string, 0, 1+len(d.siblingSprints))
+	sprintNames := make([]string, 0, 1)
 	if len(d.sprintScope) > 0 {
 		for _, sprint := range d.sprintScope {
 			sprintNames = append(sprintNames, sprint.Name)
 		}
-	} else {
-		if d.activeSprint != nil {
-			sprintNames = append(sprintNames, d.activeSprint.Name)
-		}
-		for _, sibling := range d.siblingSprints {
-			sprintNames = append(sprintNames, sibling.Name)
-		}
+	} else if d.activeSprint != nil {
+		sprintNames = append(sprintNames, d.activeSprint.Name)
 	}
 	stats := countSprintAssignStats(d.sprintIssues, d.currentUser)
 

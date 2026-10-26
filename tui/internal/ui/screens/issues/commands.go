@@ -35,7 +35,7 @@ func (i *Issues) loadOpenSprintIssues() tea.Cmd {
 	return func() tea.Msg {
 		var scopeErr error
 		if len(sprintIDs) == 0 {
-			_, _, sprintIDs, scopeErr = sprintscope.ResolveCurrentScope(i.apiClient)
+			_, sprintIDs, scopeErr = sprintscope.ResolveCurrentScope(i.apiClient)
 		}
 		jql := openSprintJQL(i.projectKey, sprintIDs)
 		issues, err := i.apiClient.SearchIssuesJQL(jql, i.pageSize*i.currentPage)
