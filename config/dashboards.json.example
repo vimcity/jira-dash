@@ -1,0 +1,29 @@
+{
+  "dashboards": [
+    {
+      "id": "assigned",
+      "name": "Assigned to Me",
+      "resolver": "assigned_sprint",
+      "enabled": true
+    },
+    {
+      "id": "created",
+      "name": "Created by Me",
+      "resolver": "created",
+      "jql": "reporter = currentUser() AND created >= -30d AND issuetype not in subTaskIssueTypes() ORDER BY updated DESC",
+      "enabled": true
+    },
+    {
+      "id": "my-jql",
+      "name": "My Custom View",
+      "jql": "assignee = currentUser() AND statusCategory != Done ORDER BY updated DESC",
+      "enabled": true
+    },
+    {
+      "id": "code-review",
+      "name": "Code Review",
+      "resolver": "code_review",
+      "enabled": false
+    }
+  ]
+}

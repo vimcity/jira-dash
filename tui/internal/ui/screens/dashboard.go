@@ -49,6 +49,12 @@ type reviewIssuesLoadedMsg struct {
 	err    error
 }
 
+type dashboardProfileLoadedMsg struct {
+	id     string
+	issues []api.Issue
+	err    error
+}
+
 type activeSprintLoadedMsg struct {
 	sprint   *api.Sprint
 	siblings []api.Sprint
@@ -89,8 +95,13 @@ type Dashboard struct {
 	// True after a fresh merge (or cache load with split) so categorizeIssues uses assignedSprintJQL.
 	sprintAssignTrustsJQL bool
 
-	// View mode toggle
-	viewMode string // "assigned", "created", or "review"
+	// Named dashboard views
+	viewMode          string
+	dashboardProfiles []config.DashboardProfile
+	profileIssues     map[string][]api.Issue
+	profileLoading    map[string]bool
+	dashboardSelector *widgets.SelectorModal
+	profileLoadError  error
 
 	// Bubble-table for unified issue display
 	issuesTable *widgets.BubbleDashboardTable
@@ -137,6 +148,18 @@ func NewDashboardWithClient(client *api.Client) *Dashboard {
 	s.Spinner = spinner.Dot
 	s.Style = lipgloss.NewStyle().Foreground(styles.ColorBase).Bold(true)
 
+	profiles, profileErr := config.LoadDashboardProfiles()
+	if len(profiles) == 0 {
+		profiles = config.DefaultDashboardProfiles()
+	}
+	viewMode := "assigned"
+	for _, profile := range profiles {
+		if profile.Enabled {
+			viewMode = profile.ID
+			break
+		}
+	}
+
 	d := &Dashboard{
 		apiClient:          client,
 		loading:            true,
@@ -147,11 +170,98 @@ func NewDashboardWithClient(client *api.Client) *Dashboard {
 		resolveDefectModal: widgets.NewResolveDefectModal(),
 		notification:       widgets.NewNotification(),
 		sortColumn:         widgets.ColUpdated,
-		sortDesc:           true,       // Default: newest first
-		viewMode:           "assigned", // Default view: assigned to me in current sprint
+		sortDesc:           true,
+		viewMode:           viewMode,
+		dashboardProfiles:  profiles,
+		profileIssues:      make(map[string][]api.Issue),
+		profileLoading:     make(map[string]bool),
+		dashboardSelector: widgets.NewSelectorModal(widgets.SelectorConfig{
+			Title:       "Dashboards",
+			Icon:        "󰕮",
+			Color:       styles.ColorBlue,
+			Width:       64,
+			Placeholder: "Search dashboards...",
+		}),
+		profileLoadError: profileErr,
 	}
 	d.assignAutocomplete = widgets.NewAutocomplete(client)
 	return d
+}
+
+func (d *Dashboard) dashboardProfile(id string) (config.DashboardProfile, bool) {
+	for _, profile := range d.dashboardProfiles {
+		if profile.ID == id {
+			return profile, true
+		}
+	}
+	return config.DashboardProfile{}, false
+}
+
+func (d *Dashboard) enabledDashboardProfiles() []config.DashboardProfile {
+	profiles := make([]config.DashboardProfile, 0, len(d.dashboardProfiles))
+	for _, profile := range d.dashboardProfiles {
+		if profile.Enabled {
+			profiles = append(profiles, profile)
+		}
+	}
+	return profiles
+}
+
+func (d *Dashboard) openDashboardSelector() tea.Cmd {
+	items := make([]widgets.SelectorItem, 0, len(d.enabledDashboardProfiles()))
+	for _, profile := range d.enabledDashboardProfiles() {
+		items = append(items, widgets.SelectorItem{
+			ID:          profile.ID,
+			DisplayText: profile.Name,
+			Metadata:    profile.ID,
+			IsSelected:  profile.ID == d.viewMode,
+		})
+	}
+	d.dashboardSelector.SetWidth(d.width)
+	return d.dashboardSelector.Show("dashboard", items)
+}
+
+func (d *Dashboard) selectDashboard(id string) tea.Cmd {
+	profile, ok := d.dashboardProfile(id)
+	if !ok || !profile.Enabled {
+		return nil
+	}
+	d.viewMode = id
+	if profile.Resolver == "" && profile.JQL != "" {
+		if d.profileLoading[id] {
+			return nil
+		}
+		if _, loaded := d.profileIssues[id]; !loaded {
+			d.profileLoading[id] = true
+			d.profileLoadError = nil
+			return tea.Batch(d.spinner.Tick, d.loadDashboardProfile(profile))
+		}
+	}
+	d.refreshCombinedIssuesTable()
+	return nil
+}
+
+func (d *Dashboard) cycleDashboard() tea.Cmd {
+	profiles := d.enabledDashboardProfiles()
+	if len(profiles) == 0 {
+		return nil
+	}
+	current := 0
+	for index, profile := range profiles {
+		if profile.ID == d.viewMode {
+			current = index
+			break
+		}
+	}
+	return d.selectDashboard(profiles[(current+1)%len(profiles)].ID)
+}
+
+func (d *Dashboard) loadDashboardProfile(profile config.DashboardProfile) tea.Cmd {
+	return func() tea.Msg {
+		jql := config.ExpandDashboardJQL(profile.JQL, d.apiClient.JiraProjectKey)
+		issues, err := d.apiClient.SearchIssuesJQL(jql, 200)
+		return dashboardProfileLoadedMsg{id: profile.ID, issues: issues, err: err}
+	}
 }
 
 func (d *Dashboard) Init() tea.Cmd {
@@ -164,11 +274,15 @@ func (d *Dashboard) Init() tea.Cmd {
 	d.resetIssueFetchTracking()
 
 	cmds := []tea.Cmd{d.spinner.Tick, d.loadCache(), d.loadUser(), d.loadActiveSprint(), d.loadCreatedIssues()}
+	if profile, ok := d.dashboardProfile(d.viewMode); ok && profile.Resolver == "" && profile.JQL != "" {
+		d.profileLoading[profile.ID] = true
+		cmds = append(cmds, d.loadDashboardProfile(profile))
+	}
 	return tea.Batch(cmds...)
 }
 
 // Bump when on-disk shape or categorize semantics change so we never rehydrate stale rows.
-const dashboardCacheSchemaVersion = 9
+const dashboardCacheSchemaVersion = 10
 
 // dashboardCache is the structure we save to/load from disk
 type dashboardCache struct {
@@ -286,11 +400,16 @@ func (d *Dashboard) loadAssignedIssues(resolveScope bool) tea.Cmd {
 			sprintIDs = sprintscope.SprintIDs(primary, siblings)
 		}
 
-		jql := fmt.Sprintf(
-			"assignee = currentUser() AND %s AND %s ORDER BY updated DESC",
-			sprintscope.SprintInClause(sprintIDs),
-			api.ExcludeSubtasksJQLClause,
-		)
+		jql := ""
+		if profile, ok := d.dashboardProfile("assigned"); ok && profile.JQL != "" {
+			jql = config.ExpandDashboardJQL(profile.JQL, d.apiClient.JiraProjectKey)
+		} else {
+			jql = fmt.Sprintf(
+				"assignee = currentUser() AND %s AND %s ORDER BY updated DESC",
+				sprintscope.SprintInClause(sprintIDs),
+				api.ExcludeSubtasksJQLClause,
+			)
+		}
 		issues, err := d.apiClient.SearchIssuesJQL(jql, 200)
 		if scopeErr != nil && err == nil {
 			err = scopeErr
@@ -399,7 +518,8 @@ func (d *Dashboard) loadReviewIssues(resolveScope bool) tea.Cmd {
 	d.reviewFetchStarted = true
 	d.reviewLoading = true
 	return func() tea.Msg {
-		if !config.CodeReviewEnabled() {
+		profile, enabled := d.dashboardProfile("code-review")
+		if !enabled || !profile.Enabled {
 			return reviewIssuesLoadedMsg{}
 		}
 		// Code reviews optionally include an additional configured review project.
@@ -463,12 +583,17 @@ func sameDashboardUser(left, right api.User) bool {
 
 func (d *Dashboard) loadCreatedIssues() tea.Cmd {
 	return func() tea.Msg {
-		clauses := []string{"reporter = currentUser()"}
-		if days := config.CreatedIssueLookbackDays(); days > 0 {
-			clauses = append(clauses, fmt.Sprintf("created >= -%dd", days))
+		jql := ""
+		if profile, ok := d.dashboardProfile("created"); ok && profile.JQL != "" {
+			jql = config.ExpandDashboardJQL(profile.JQL, d.apiClient.JiraProjectKey)
+		} else {
+			clauses := []string{"reporter = currentUser()"}
+			if days := config.CreatedIssueLookbackDays(); days > 0 {
+				clauses = append(clauses, fmt.Sprintf("created >= -%dd", days))
+			}
+			clauses = append(clauses, api.ExcludeSubtasksJQLClause)
+			jql = strings.Join(clauses, " AND ") + " ORDER BY updated DESC"
 		}
-		clauses = append(clauses, api.ExcludeSubtasksJQLClause)
-		jql := strings.Join(clauses, " AND ") + " ORDER BY updated DESC"
 		issues, err := d.apiClient.SearchIssuesJQL(jql, 200)
 		return createdIssuesLoadedMsg{issues: issues, err: err}
 	}
@@ -516,11 +641,27 @@ func (d *Dashboard) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return d, nil
 
+	case dashboardProfileLoadedMsg:
+		d.profileLoading[msg.id] = false
+		d.profileLoadError = msg.err
+		if msg.err == nil {
+			d.profileIssues[msg.id] = append([]api.Issue(nil), msg.issues...)
+			d.refreshCombinedIssuesTable()
+		}
+		return d, nil
+
+	case widgets.SelectItemCmd:
+		if msg.Context == "dashboard" {
+			d.dashboardSelector.Hide()
+			return d, d.selectDashboard(msg.ItemID)
+		}
+
 	case tea.WindowSizeMsg:
 		d.width = msg.Width
 		d.height = msg.Height
 		// Update bubble-table size
 		d.issuesTable.SetWidth(msg.Width)
+		d.dashboardSelector.SetWidth(msg.Width)
 		maxRows := d.getMaxVisibleRows()
 		d.issuesTable.SetPageSize(maxRows)
 		// Update issue detail size if showing
@@ -532,6 +673,9 @@ func (d *Dashboard) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// Handle assignee autocomplete before normal dashboard key bindings.
 		if d.assignAutocomplete.IsVisible() {
 			return d, d.assignAutocomplete.Update(msg)
+		}
+		if d.dashboardSelector.IsVisible() {
+			return d, d.dashboardSelector.Update(msg)
 		}
 
 		// Handle filter modal input (highest priority when open)
@@ -581,6 +725,8 @@ func (d *Dashboard) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 		}
 		switch msg.String() {
+		case "T":
+			return d, d.openDashboardSelector()
 		case "up", "k", "down", "j", "g", "pgup", "pgdown":
 			// Forward standard navigation keys to unified issues table
 			d.issuesTable.Update(msg)
@@ -699,21 +845,7 @@ func (d *Dashboard) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			d.loading = true
 			return d, tea.Batch(d.spinner.Tick, d.loadIssuesParallel())
 		case "t":
-			// Cycle through the enabled dashboard views.
-			switch d.viewMode {
-			case "assigned":
-				d.viewMode = "created"
-			case "created":
-				if config.CodeReviewEnabled() {
-					d.viewMode = "review"
-				} else {
-					d.viewMode = "assigned"
-				}
-			default:
-				d.viewMode = "assigned"
-			}
-			d.categorizeIssues() // Re-categorize to show correct view
-			return d, nil
+			return d, d.cycleDashboard()
 		case "/":
 			// Open filter modal
 			d.showFilterModal = true
@@ -1088,9 +1220,6 @@ func (d *Dashboard) categorizeIssues() {
 	seenSprint := make(map[string]bool)
 	seenCreated := make(map[string]bool)
 
-	now := time.Now()
-	fortyTwoDaysAgo := now.Add(-42 * 24 * time.Hour)
-
 	addSprintAssigned := func(issue api.Issue, trustJQLAssignee bool) {
 		if seenSprint[issue.Key] {
 			return
@@ -1128,8 +1257,8 @@ func (d *Dashboard) categorizeIssues() {
 	}
 
 	for _, issue := range d.myIssues {
-		// Issues created by me, updated in last 42 days (exclude subtasks)
-		if d.currentUser != nil && issue.Updated.After(fortyTwoDaysAgo) && issue.IssueType.ShowInIssueTable() {
+		// The Created profile's JQL controls its time window and other filters.
+		if d.currentUser != nil && issue.IssueType.ShowInIssueTable() {
 			isMyReport := issue.Reporter.Name == d.currentUser.Name ||
 				issue.Reporter.Email == d.currentUser.Email ||
 				issue.Reporter.Key == d.currentUser.Key
@@ -1177,53 +1306,47 @@ func (d *Dashboard) updateIssueInLocalLists(updated *api.Issue) {
 			break
 		}
 	}
+	for id, issues := range d.profileIssues {
+		for idx, issue := range issues {
+			if issue.Key == key {
+				d.profileIssues[id][idx] = *updated
+				break
+			}
+		}
+	}
 }
 
 // refreshCombinedIssuesTable rebuilds and displays the issues table
 // Based on viewMode, shows either assigned or created issues
 // This is called when data is loaded, when an issue is updated, or when view mode toggles
 func (d *Dashboard) refreshCombinedIssuesTable() {
-	// Build issues list based on current view mode.
-	sectionLabel := "Assigned to Me"
-	if d.viewMode == "created" {
-		sectionLabel = "Created by Me"
-	} else if d.viewMode == "review" {
-		sectionLabel = "Code Review"
-	}
-	var combinedIssues []widgets.DashboardIssue
-
-	if d.viewMode == "assigned" {
-		// Show only assigned to me issues (in current sprint)
-		for _, issue := range d.sprintIssues {
-			if !d.issueMatchesFilters(issue) {
-				continue
-			}
-			combinedIssues = append(combinedIssues, widgets.DashboardIssue{
-				Issue:   issue,
-				Section: "Assigned to Me",
-			})
-		}
-	} else if d.viewMode == "created" {
-		// Show only created by me issues (last 42 days)
-		for _, issue := range d.createdByMe {
-			if !d.issueMatchesFilters(issue) {
-				continue
-			}
-			combinedIssues = append(combinedIssues, widgets.DashboardIssue{
-				Issue:   issue,
-				Section: "Created by Me",
-			})
-		}
-	} else {
-		for _, issue := range d.reviewIssues {
-			if !d.issueMatchesFilters(issue) {
-				continue
-			}
-			combinedIssues = append(combinedIssues, widgets.DashboardIssue{Issue: issue, Section: "Code Review"})
-		}
+	profile, _ := d.dashboardProfile(d.viewMode)
+	sectionLabel := profile.Name
+	if sectionLabel == "" {
+		sectionLabel = d.viewMode
 	}
 
-	// Update unified table with issues for current view mode
+	var issues []api.Issue
+	switch profile.Resolver {
+	case "assigned_sprint":
+		issues = d.sprintIssues
+	case "created":
+		issues = d.createdByMe
+	case "code_review":
+		issues = d.reviewIssues
+	default:
+		issues = d.profileIssues[d.viewMode]
+	}
+
+	combinedIssues := make([]widgets.DashboardIssue, 0, len(issues))
+	for _, issue := range issues {
+		if !d.issueMatchesFilters(issue) {
+			continue
+		}
+		combinedIssues = append(combinedIssues, widgets.DashboardIssue{Issue: issue, Section: sectionLabel})
+	}
+
+	// Update the shared issue table for the selected dashboard profile.
 	d.issuesTable.SetSectionLabel(sectionLabel)
 	d.issuesTable.SetIssues(combinedIssues)
 	d.issuesTable.SetActive(true)
@@ -1245,6 +1368,9 @@ func (d *Dashboard) View() string {
 	if d.err != nil && !d.dataLoaded {
 		content += styles.Error.Render(fmt.Sprintf("Error loading dashboard: %v", d.err)) + "\n"
 		return content
+	}
+	if d.profileLoadError != nil {
+		content += styles.Error.Render(fmt.Sprintf("Dashboard query error: %v", d.profileLoadError)) + "\n"
 	}
 
 	stats := d.renderStats()
@@ -1285,6 +1411,9 @@ func (d *Dashboard) View() string {
 	if d.assignAutocomplete.IsVisible() {
 		return widgets.OverlayModal(d.assignAutocomplete.View(), baseView, d.width, d.height)
 	}
+	if d.dashboardSelector.IsVisible() {
+		return widgets.OverlayModal(d.dashboardSelector.View(), baseView, d.width, d.height)
+	}
 
 	// Show filter modal if open
 	if d.showFilterModal {
@@ -1313,6 +1442,11 @@ func (d *Dashboard) View() string {
 }
 
 func (d *Dashboard) renderStats() string {
+	profile, _ := d.dashboardProfile(d.viewMode)
+	if profile.Resolver != "assigned_sprint" {
+		return ""
+	}
+
 	sprintNames := make([]string, 0, 1+len(d.siblingSprints))
 	if d.activeSprint != nil {
 		sprintNames = append(sprintNames, d.activeSprint.Name)
@@ -1334,7 +1468,7 @@ func (d *Dashboard) IsIssueDetailVisible() bool {
 func (d *Dashboard) HasActiveModal() bool {
 	return d.showFilterModal || d.transitionModal.IsVisible() ||
 		d.resolveDefectModal.IsVisible() || d.subtasksModal.IsVisible() ||
-		d.showIssueDetail
+		d.dashboardSelector.IsVisible() || d.showIssueDetail
 }
 
 // IsTabLoading reports whether the dashboard is loading or refreshing data.

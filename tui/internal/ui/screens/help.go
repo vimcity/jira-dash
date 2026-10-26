@@ -193,7 +193,8 @@ func helpSections(scope HelpScope) []ShortcutSection {
 	}}
 	dashboard := ShortcutSection{Title: "DASHBOARD", Items: []ShortcutItem{
 		{Key: "Enter / v", Desc: "View selected issue details", Tags: []string{"open", "viewer"}},
-		{Key: "t", Desc: "Cycle Assigned / Created / optional Code Review views", Tags: []string{"view", "created", "assigned", "review"}},
+		{Key: "t", Desc: "Cycle configured dashboard views", Tags: []string{"view", "dashboard", "cycle"}},
+		{Key: "T", Desc: "Search configured dashboard views", Tags: []string{"view", "dashboard", "search"}},
 		{Key: "m", Desc: "Change status", Tags: []string{"status", "transition"}},
 		{Key: "K", Desc: "Clone issue", Tags: []string{"clone"}},
 		{Key: "F", Desc: "Toggle flag", Tags: []string{"flag", "blocked"}},

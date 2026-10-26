@@ -122,11 +122,6 @@ func PairSprintLanesEnabled() bool {
 	return envBool("JIRA_TUI_PAIR_SPRINT_LANES", false)
 }
 
-// CodeReviewEnabled reports whether the optional code-review view is enabled.
-func CodeReviewEnabled() bool {
-	return envBool("JIRA_TUI_ENABLE_CODE_REVIEW", false)
-}
-
 // DefectIssueTypes returns issue types eligible for the resolve-defect workflow.
 func DefectIssueTypes() []string {
 	types := parseCommaSeparated(os.Getenv("JIRA_TUI_DEFECT_ISSUE_TYPES"))

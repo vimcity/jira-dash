@@ -78,6 +78,11 @@ Requires `go.work` at the repo root (committed on this branch).
 
 ### Configuration overrides
 
+Named dashboard views can be configured in `config/dashboards.json.example`. Copy that file to
+`$XDG_CONFIG_HOME/jira-tui/dashboards.json` (or `~/.config/jira-tui/dashboards.json`), or set
+`JIRA_TUI_DASHBOARDS_FILE` explicitly. Each view can provide a name and JQL; the `t` key cycles
+views and `T` opens a fuzzy view selector.
+
 The app does not assume organization-specific Jira field IDs. Set `JIRA_SPRINT_FIELD`,
 `JIRA_STORY_POINTS_FIELD`, `JIRA_EPIC_LINK_FIELD`, `JIRA_FIXED_IN_BUILD_FIELD`, and
 `JIRA_FLAGGED_FIELD` when those fields are available in your Jira instance. Default and subtask issue types
@@ -95,10 +100,9 @@ cover global quit/help, issue copy actions, and dashboard view cycling; modal/ed
 navigation retains its context-specific Vim-style keys.
 
 On list screens: `c` copies the key, `C` the URL, `y` the summary/title, and `D` the description. `t` quickly scopes to the previous, current, and next sprint values. `T` opens a multi-select sprint scope selector.
-Press `t` on the dashboard to cycle Assigned and Created views. Enable the optional Code Review view
-with `JIRA_TUI_ENABLE_CODE_REVIEW=true`. It finds parent issues in active sprints plus the open sprint
-in the configured review project, then shows them when a subtask is assigned to you and the parent is assigned to
-someone else. Set `JIRA_REVIEW_PROJECT_KEY` to include another project.
+Press `t` on the dashboard to cycle configured views. A Code Review profile can use the built-in
+`code_review` resolver; it finds parent issues in active sprints plus the open sprint in the configured
+review project, then shows them when a subtask is assigned to you and the parent is assigned to someone else.
 
 ---
 
