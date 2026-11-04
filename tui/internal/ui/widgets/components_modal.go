@@ -6,8 +6,8 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
-	"github.com/rgaur/jira-tui/internal/api"
-	"github.com/rgaur/jira-tui/internal/ui/styles"
+	"github.com/vimcity/jira-dash/internal/api"
+	"github.com/vimcity/jira-dash/internal/ui/styles"
 )
 
 // Component represents a Jira project component

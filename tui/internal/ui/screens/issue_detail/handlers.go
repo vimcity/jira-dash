@@ -5,10 +5,10 @@ import (
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/rgaur/jira-tui/internal/api"
-	"github.com/rgaur/jira-tui/internal/ui/helpkeys"
-	"github.com/rgaur/jira-tui/internal/ui/messages"
-	"github.com/rgaur/jira-tui/internal/ui/widgets"
+	"github.com/vimcity/jira-dash/internal/api"
+	"github.com/vimcity/jira-dash/internal/ui/helpkeys"
+	"github.com/vimcity/jira-dash/internal/ui/messages"
+	"github.com/vimcity/jira-dash/internal/ui/widgets"
 )
 
 func (d *IssueDetail) Update(msg tea.Msg) (tea.Model, tea.Cmd) {

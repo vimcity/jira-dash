@@ -3,7 +3,7 @@ package sprintscope
 import (
 	"strings"
 
-	"github.com/rgaur/jira-tui/internal/api"
+	"github.com/vimcity/jira-dash/internal/api"
 )
 
 // ResolveCurrentScope returns the first active sprint and its Jira ID.

@@ -3,7 +3,7 @@ package screens
 import (
 	"sort"
 
-	"github.com/rgaur/jira-tui/internal/api"
+	"github.com/vimcity/jira-dash/internal/api"
 )
 
 type sprintStatusPoints struct {

@@ -6,9 +6,9 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 	table "github.com/evertras/bubble-table/table"
-	"github.com/rgaur/jira-tui/internal/api"
-	"github.com/rgaur/jira-tui/internal/ui/styles"
-	"github.com/rgaur/jira-tui/internal/ui/utils"
+	"github.com/vimcity/jira-dash/internal/api"
+	"github.com/vimcity/jira-dash/internal/ui/styles"
+	"github.com/vimcity/jira-dash/internal/ui/utils"
 )
 
 // Shared bubble-table column keys.

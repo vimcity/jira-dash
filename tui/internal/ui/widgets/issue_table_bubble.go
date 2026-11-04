@@ -5,7 +5,7 @@ import (
 	"time"
 
 	table "github.com/evertras/bubble-table/table"
-	"github.com/rgaur/jira-tui/internal/api"
+	"github.com/vimcity/jira-dash/internal/api"
 )
 
 // BubbleIssueTable wraps bubble-table for issue display with Catppuccin theme.

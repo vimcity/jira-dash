@@ -8,8 +8,8 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 	table "github.com/evertras/bubble-table/table"
-	"github.com/rgaur/jira-tui/internal/api"
-	"github.com/rgaur/jira-tui/internal/ui/styles"
+	"github.com/vimcity/jira-dash/internal/api"
+	"github.com/vimcity/jira-dash/internal/ui/styles"
 )
 
 // tablePeopleNameMaxLen matches fixed assignee/reporter column width in the issues table.

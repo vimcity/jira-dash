@@ -7,9 +7,9 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/rgaur/jira-tui/internal/api"
-	"github.com/rgaur/jira-tui/internal/config"
-	"github.com/rgaur/jira-tui/internal/sprintscope"
+	"github.com/vimcity/jira-dash/internal/api"
+	"github.com/vimcity/jira-dash/internal/config"
+	"github.com/vimcity/jira-dash/internal/sprintscope"
 )
 
 // openSprintJQL scopes issues to the selected sprint IDs, or open sprints by default.

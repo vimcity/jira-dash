@@ -2,7 +2,7 @@ package issues
 
 import (
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/rgaur/jira-tui/internal/api"
+	"github.com/vimcity/jira-dash/internal/api"
 )
 
 // issuesCache is the structure we save to/load from disk

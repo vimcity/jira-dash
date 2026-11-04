@@ -8,11 +8,11 @@ import (
 	"os"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/rgaur/jira-tui/internal/config"
-	"github.com/rgaur/jira-tui/internal/jira"
-	"github.com/rgaur/jira-tui/internal/logging"
-	"github.com/rgaur/jira-tui/internal/server"
-	"github.com/rgaur/jira-tui/internal/ui"
+	"github.com/vimcity/jira-dash/internal/config"
+	"github.com/vimcity/jira-dash/internal/jira"
+	"github.com/vimcity/jira-dash/internal/logging"
+	"github.com/vimcity/jira-dash/internal/server"
+	"github.com/vimcity/jira-dash/internal/ui"
 )
 
 func main() {

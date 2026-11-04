@@ -1,6 +1,6 @@
 package messages
 
-import "github.com/rgaur/jira-tui/internal/api"
+import "github.com/vimcity/jira-dash/internal/api"
 
 // Message types for the Issues screen
 // These messages are sent through Bubble Tea's Update() function to communicate events

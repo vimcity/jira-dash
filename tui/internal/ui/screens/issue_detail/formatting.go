@@ -8,7 +8,7 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/mattn/go-runewidth"
-	"github.com/rgaur/jira-tui/internal/ui/styles"
+	"github.com/vimcity/jira-dash/internal/ui/styles"
 )
 
 var jiraMacroTagRe = regexp.MustCompile(`(?i)\{(?:color(?::[^}]*)?|noformat|quote|panel(?::[^}]*)?|status(?::[^}]*)?|column(?::[^}]*)?|section(?::[^}]*)?|info(?::[^}]*)?|warning(?::[^}]*)?|note(?::[^}]*)?)\}`)

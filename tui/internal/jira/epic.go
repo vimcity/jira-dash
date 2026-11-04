@@ -7,8 +7,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/rgaur/jira-tui/internal/api"
-	"github.com/rgaur/jira-tui/internal/config"
+	"github.com/vimcity/jira-dash/internal/api"
+	"github.com/vimcity/jira-dash/internal/config"
 )
 
 // MapEpic maps a Jira issue that is an Epic to api.Epic (matches TUI expectations).

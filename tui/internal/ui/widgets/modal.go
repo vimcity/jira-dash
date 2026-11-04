@@ -6,7 +6,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/rgaur/jira-tui/internal/ui/styles"
+	"github.com/vimcity/jira-dash/internal/ui/styles"
 )
 
 // Modal provides a reusable modal overlay component

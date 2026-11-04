@@ -9,7 +9,7 @@ import (
 	"sync"
 
 	"github.com/charmbracelet/lipgloss"
-	"github.com/rgaur/jira-tui/internal/ui/styles"
+	"github.com/vimcity/jira-dash/internal/ui/styles"
 )
 
 //go:embed banner.txt

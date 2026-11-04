@@ -4,12 +4,12 @@ import (
 	"fmt"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/rgaur/jira-tui/internal/api"
-	"github.com/rgaur/jira-tui/internal/ui/keybindings"
-	"github.com/rgaur/jira-tui/internal/ui/messages"
-	"github.com/rgaur/jira-tui/internal/ui/screens"
-	"github.com/rgaur/jira-tui/internal/ui/screens/issue_detail"
-	"github.com/rgaur/jira-tui/internal/ui/widgets"
+	"github.com/vimcity/jira-dash/internal/api"
+	"github.com/vimcity/jira-dash/internal/ui/keybindings"
+	"github.com/vimcity/jira-dash/internal/ui/messages"
+	"github.com/vimcity/jira-dash/internal/ui/screens"
+	"github.com/vimcity/jira-dash/internal/ui/screens/issue_detail"
+	"github.com/vimcity/jira-dash/internal/ui/widgets"
 )
 
 // Update handles all messages and updates the Issues screen state
@@ -571,23 +571,23 @@ func (i *Issues) handleNormalKeys(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			return i, screens.CopyToClipboard(issue.Description)
 		}
 	}
-	switch msg.String() {
-	case "up", "k", "down", "j", "g", "pgup", "pgdown":
+	switch {
+	case msg.String() == "up" || msg.String() == "k" || msg.String() == "down" || msg.String() == "j" || msg.String() == "g" || msg.String() == "pgup" || msg.String() == "pgdown":
 		// Forward standard navigation keys to bubble-table
 		i.issueTable.Update(msg)
 		return i, nil
 
-	case "d", "ctrl+d":
+	case msg.String() == "d" || msg.String() == "ctrl+d":
 		// Jump down 10 rows
 		i.issueTable.JumpRows(10)
 		return i, nil
 
-	case "u", "ctrl+u":
+	case msg.String() == "u" || msg.String() == "ctrl+u":
 		// Jump up 10 rows
 		i.issueTable.JumpRows(-10)
 		return i, nil
 
-	case "G":
+	case msg.String() == "G":
 		// Go to last row in entire dataset
 		total := i.issueTable.GetTotalRows()
 		if total > 0 {
@@ -595,29 +595,29 @@ func (i *Issues) handleNormalKeys(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 		return i, nil
 
-	case "h":
+	case msg.String() == "h":
 		// Scroll columns left (show earlier columns)
 		i.issueTable.ScrollLeft()
 		return i, nil
-	case "l":
+	case msg.String() == "l":
 		// Scroll columns right (show later columns)
 		i.issueTable.ScrollRight()
 		return i, nil
 
-	case "T":
+	case keybindings.Is(msg.String(), bindings.SprintScope):
 		if i.currentJQL != "" {
 			return i, i.notification.Show("Sprint scope does not apply to JQL results", widgets.NotificationError)
 		}
 		i.sprintScopeModal.ShowLoading("")
 		return i, i.loadSprintScopeOptions(false)
 
-	case "t":
+	case keybindings.Is(msg.String(), bindings.SprintFilter):
 		if i.currentJQL != "" {
 			return i, i.notification.Show("Current sprint mode does not apply to JQL results", widgets.NotificationError)
 		}
 		return i.toggleOpenSprintFilter()
 
-	case "r", "ctrl+r":
+	case keybindings.Is(msg.String(), bindings.Refresh) || msg.String() == "ctrl+r":
 		// Explicit reload — keep dataLoaded=true so existing data stays
 		// visible while the refresh spinner runs in the background
 		i.loading = true
@@ -627,7 +627,7 @@ func (i *Issues) handleNormalKeys(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		i.isLoadingMore = false     // Reset cursor on reload
 		return i, tea.Batch(i.spinner.Tick, i.loadIssues())
 
-	case "S":
+	case keybindings.Is(msg.String(), bindings.Sort):
 		// Cycle through sort columns
 		sortColumns := []widgets.ColumnType{
 			widgets.ColUpdated, // Default
@@ -655,12 +655,12 @@ func (i *Issues) handleNormalKeys(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		i.sortColumn = nextCol
 		return i, nil
 
-	case "R":
+	case keybindings.Is(msg.String(), bindings.ReverseSort):
 		// Reverse/toggle sort direction on current column
 		i.issueTable.ToggleSort(i.sortColumn)
 		return i, nil
 
-	case "s":
+	case keybindings.Is(msg.String(), bindings.Subtasks):
 		// Open subtasks modal
 		issue := i.issueTable.GetSelectedIssue()
 		if issue != nil {
@@ -671,7 +671,7 @@ func (i *Issues) handleNormalKeys(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 		return i, nil
 
-	case "m":
+	case keybindings.Is(msg.String(), bindings.Transition):
 		// Open status modal for current issue
 		issue := i.issueTable.GetSelectedIssue()
 		if issue != nil {
@@ -680,7 +680,7 @@ func (i *Issues) handleNormalKeys(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 		return i, nil
 
-	case "v":
+	case keybindings.Is(msg.String(), bindings.ViewDetail):
 		// View issue details
 		issue := i.issueTable.GetSelectedIssue()
 		if issue != nil {
@@ -693,7 +693,7 @@ func (i *Issues) handleNormalKeys(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 		return i, nil
 
-	case "a":
+	case keybindings.Is(msg.String(), bindings.Assign):
 		// Assign issue - show autocomplete
 		issue := i.issueTable.GetSelectedIssue()
 		if issue != nil {
@@ -702,7 +702,7 @@ func (i *Issues) handleNormalKeys(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 		return i, nil
 
-	case "K":
+	case keybindings.Is(msg.String(), bindings.Clone):
 		// Clone issue (Shift+K)
 		issue := i.issueTable.GetSelectedIssue()
 		if issue != nil {
@@ -716,7 +716,7 @@ func (i *Issues) handleNormalKeys(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 		return i, nil
 
-	case "enter":
+	case keybindings.Is(msg.String(), bindings.OpenIssue):
 		// Open issue in browser
 		issue := i.issueTable.GetSelectedIssue()
 		if issue != nil {
@@ -724,7 +724,7 @@ func (i *Issues) handleNormalKeys(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 		return i, nil
 
-	case "c":
+	case keybindings.Is(msg.String(), bindings.CopyIssueKey):
 		// Copy issue key to clipboard
 		issue := i.issueTable.GetSelectedIssue()
 		if issue != nil {
@@ -732,7 +732,7 @@ func (i *Issues) handleNormalKeys(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 		return i, nil
 
-	case "C":
+	case keybindings.Is(msg.String(), bindings.CopyLink):
 		// Copy issue link to clipboard (Shift+C)
 		issue := i.issueTable.GetSelectedIssue()
 		if issue != nil {
@@ -740,13 +740,13 @@ func (i *Issues) handleNormalKeys(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 		return i, nil
 
-	case "/":
+	case keybindings.Is(msg.String(), bindings.Filter):
 		// Open filter modal
 		i.showFilterModal = true
 		i.filterMode = "summary"
 		return i, nil
 
-	case "F":
+	case keybindings.Is(msg.String(), bindings.Flag):
 		issue := i.issueTable.GetSelectedIssue()
 		if issue != nil {
 			nextFlagged := !issue.Flagged
@@ -760,15 +760,15 @@ func (i *Issues) handleNormalKeys(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 		return i, nil
 
-	case "x":
+	case keybindings.Is(msg.String(), bindings.ClearFilters):
 		return i.handleClearFilters()
 
-	case "f", "i":
+	case keybindings.Is(msg.String(), bindings.SearchIssue) || msg.String() == "i":
 		// Open search by issue ID modal
 		i.searchModal.Show("")
 		return i, nil
 
-	case "J":
+	case keybindings.Is(msg.String(), bindings.JQL):
 		// Open JQL query modal (Shift+J)
 		i.showJQLModal = true
 		i.jqlInput.SetValue("")
@@ -781,7 +781,7 @@ func (i *Issues) handleNormalKeys(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		i.jqlHistory.Reset()
 		return i, nil
 
-	case "e":
+	case keybindings.Is(msg.String(), bindings.EditJQL):
 		// Edit current JQL query (if exists)
 		if i.currentJQL != "" {
 			// Open JQL modal with current query
@@ -799,7 +799,7 @@ func (i *Issues) handleNormalKeys(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		// No JQL query to edit - show notification
 		return i, i.notification.Show("No JQL query to edit. Press 'J' to create a new query.", widgets.NotificationError)
 
-	case "n":
+	case keybindings.Is(msg.String(), bindings.LoadMore):
 		// Load more issues (next page)
 		i.currentPage++
 		i.loading = true

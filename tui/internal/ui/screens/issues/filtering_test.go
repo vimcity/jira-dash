@@ -3,8 +3,8 @@ package issues
 import (
 	"testing"
 
-	"github.com/rgaur/jira-tui/internal/api"
-	"github.com/rgaur/jira-tui/internal/ui/widgets"
+	"github.com/vimcity/jira-dash/internal/api"
+	"github.com/vimcity/jira-dash/internal/ui/widgets"
 )
 
 func TestMergeIssuesPreservesOrderAndRefreshesExisting(t *testing.T) {

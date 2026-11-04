@@ -7,7 +7,7 @@ import (
 	"sync"
 
 	"github.com/charmbracelet/lipgloss"
-	"github.com/rgaur/jira-tui/internal/ui/styles"
+	"github.com/vimcity/jira-dash/internal/ui/styles"
 )
 
 // JIRA_TUI_APP_BLOCKLIST contains optional app names that should not be treated as

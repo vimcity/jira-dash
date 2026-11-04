@@ -1,6 +1,6 @@
 package screens
 
-import "github.com/rgaur/jira-tui/internal/api"
+import "github.com/vimcity/jira-dash/internal/api"
 
 // ResolveDefectVersionsLoadedMsg delivers fix-version options for the resolve-defect modal.
 type ResolveDefectVersionsLoadedMsg struct {

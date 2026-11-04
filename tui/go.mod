@@ -1,4 +1,4 @@
-module github.com/rgaur/jira-tui
+module github.com/vimcity/jira-dash
 
 go 1.25.4
 

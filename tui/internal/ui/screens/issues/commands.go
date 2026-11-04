@@ -2,8 +2,8 @@ package issues
 
 import (
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/rgaur/jira-tui/internal/sprintscope"
-	"github.com/rgaur/jira-tui/internal/ui/messages"
+	"github.com/vimcity/jira-dash/internal/sprintscope"
+	"github.com/vimcity/jira-dash/internal/ui/messages"
 )
 
 // Command functions that return tea.Cmd for async operations

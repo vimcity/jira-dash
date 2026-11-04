@@ -3,7 +3,7 @@ package issues
 import (
 	"testing"
 
-	"github.com/rgaur/jira-tui/internal/ui/screens"
+	"github.com/vimcity/jira-dash/internal/ui/screens"
 )
 
 func TestIsResolveLikeTransition(t *testing.T) {

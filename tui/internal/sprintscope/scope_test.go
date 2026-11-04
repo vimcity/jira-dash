@@ -3,7 +3,7 @@ package sprintscope
 import (
 	"testing"
 
-	"github.com/rgaur/jira-tui/internal/api"
+	"github.com/vimcity/jira-dash/internal/api"
 )
 
 func TestSprintInClauseUsesSelectedSprintIDs(t *testing.T) {

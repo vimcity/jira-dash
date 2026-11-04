@@ -1,6 +1,6 @@
 package issue_detail
 
-import "github.com/rgaur/jira-tui/internal/api"
+import "github.com/vimcity/jira-dash/internal/api"
 
 // Local message types for IssueDetail screen
 // These are internal to the issue_detail package and not shared with other screens

@@ -9,9 +9,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/rgaur/jira-tui/internal/api"
-	"github.com/rgaur/jira-tui/internal/config"
-	"github.com/rgaur/jira-tui/internal/jira"
+	"github.com/vimcity/jira-dash/internal/api"
+	"github.com/vimcity/jira-dash/internal/config"
+	"github.com/vimcity/jira-dash/internal/jira"
 )
 
 // New constructs the HTTP handler for the embedded API server.

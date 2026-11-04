@@ -9,13 +9,13 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
-	"github.com/rgaur/jira-tui/internal/api"
-	"github.com/rgaur/jira-tui/internal/ui/helpkeys"
-	"github.com/rgaur/jira-tui/internal/ui/keybindings"
-	"github.com/rgaur/jira-tui/internal/ui/messages"
-	"github.com/rgaur/jira-tui/internal/ui/screens"
-	"github.com/rgaur/jira-tui/internal/ui/screens/issues"
-	"github.com/rgaur/jira-tui/internal/ui/styles"
+	"github.com/vimcity/jira-dash/internal/api"
+	"github.com/vimcity/jira-dash/internal/ui/helpkeys"
+	"github.com/vimcity/jira-dash/internal/ui/keybindings"
+	"github.com/vimcity/jira-dash/internal/ui/messages"
+	"github.com/vimcity/jira-dash/internal/ui/screens"
+	"github.com/vimcity/jira-dash/internal/ui/screens/issues"
+	"github.com/vimcity/jira-dash/internal/ui/styles"
 )
 
 // Screen is the top-level tab (Dashboard or Issues).

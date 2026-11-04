@@ -6,10 +6,10 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
-	"github.com/rgaur/jira-tui/internal/api"
-	"github.com/rgaur/jira-tui/internal/ui/messages"
-	"github.com/rgaur/jira-tui/internal/ui/styles"
-	"github.com/rgaur/jira-tui/internal/ui/widgets"
+	"github.com/vimcity/jira-dash/internal/api"
+	"github.com/vimcity/jira-dash/internal/ui/messages"
+	"github.com/vimcity/jira-dash/internal/ui/styles"
+	"github.com/vimcity/jira-dash/internal/ui/widgets"
 )
 
 // selectedLinkedIssue returns the highlighted link on the linked tab, if any.

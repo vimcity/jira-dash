@@ -12,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/rgaur/jira-tui/internal/config"
+	"github.com/vimcity/jira-dash/internal/config"
 )
 
 // Client talks to Jira using REST API 2 and Agile API 1.0.

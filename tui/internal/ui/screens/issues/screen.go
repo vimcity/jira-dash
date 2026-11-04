@@ -6,10 +6,10 @@ import (
 	"github.com/charmbracelet/bubbles/spinner"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
-	"github.com/rgaur/jira-tui/internal/api"
-	"github.com/rgaur/jira-tui/internal/ui/screens/issue_detail"
-	"github.com/rgaur/jira-tui/internal/ui/styles"
-	"github.com/rgaur/jira-tui/internal/ui/widgets"
+	"github.com/vimcity/jira-dash/internal/api"
+	"github.com/vimcity/jira-dash/internal/ui/screens/issue_detail"
+	"github.com/vimcity/jira-dash/internal/ui/styles"
+	"github.com/vimcity/jira-dash/internal/ui/widgets"
 )
 
 // Issues is the main issues screen that displays and manages Jira issues

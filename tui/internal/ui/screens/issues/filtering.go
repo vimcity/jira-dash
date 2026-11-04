@@ -3,9 +3,9 @@ package issues
 import (
 	"sort"
 
-	"github.com/rgaur/jira-tui/internal/api"
-	"github.com/rgaur/jira-tui/internal/ui/utils"
-	"github.com/rgaur/jira-tui/internal/ui/widgets"
+	"github.com/vimcity/jira-dash/internal/api"
+	"github.com/vimcity/jira-dash/internal/ui/utils"
+	"github.com/vimcity/jira-dash/internal/ui/widgets"
 )
 
 // applyFilters filters the issues list based on active filter criteria
