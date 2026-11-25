@@ -93,6 +93,10 @@ type Issues struct {
 	jqlSuggestionIndex int
 	showJQLSuggestions bool
 
+	// Inline history dropdown for JQL and filter inputs
+	historyDropdown     *widgets.RecentQueryDropdown
+	historyDropdownMode string
+
 	// Table sorting (maintained for 'S' key toggle)
 	sortColumn widgets.ColumnType
 	sortDesc   bool
@@ -127,14 +131,15 @@ func NewIssuesWithClient(client *api.Client) *Issues {
 		searchHistory:      widgets.NewSearchHistoryInput("issues-filter"),
 		jqlHistory:         widgets.NewSearchHistoryInput("issues-jql"),
 		sprintScopeModal:   widgets.NewSprintSelectorModalWithClient(client, nil),
-		jqlInput:           widgets.NewTextInput(widgets.SingleLine, "project = <PROJECT> AND status = \"In Progress\""),
-		pageSize:           100,
+		jqlInput:           widgets.NewTextInput(widgets.SingleLine, "Enter JQL query..."),
+		historyDropdown:    widgets.NewRecentQueryDropdown(),
+		pageSize:           150,
 		currentPage:        1,
 		sortColumn:         widgets.ColUpdated,
 		sortDesc:           true, // Default: newest first
 	}
 	i.jqlInput.SetWidth(140)
-	i.jqlHistory.SetMaxItems(5)
+	i.jqlHistory.SetMaxItems(100)
 
 	// Create search modal
 	i.searchModal = widgets.NewInputModal(widgets.InputModalConfig{

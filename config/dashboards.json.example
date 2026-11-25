@@ -1,28 +1,38 @@
 {
   "dashboards": [
     {
-      "id": "assigned",
-      "name": "Assigned to Me",
-      "resolver": "assigned_sprint",
-      "enabled": true
+      "id": "project-issues",
+      "name": "Project Issues",
+      "jql": "project = {{project}} AND issuetype not in subTaskIssueTypes() ORDER BY updated DESC",
+      "enabled": true,
+      "pinned": true,
+      "default_view": true
     },
     {
-      "id": "created",
+      "id": "assigned-current-sprints",
+      "name": "Assigned to Me · Current Sprints",
+      "jql": "project = {{project}} AND assignee = currentUser() AND {{sprint_scope}} AND issuetype not in subTaskIssueTypes() ORDER BY updated DESC",
+      "enabled": true,
+      "pinned": true
+    },
+    {
+      "id": "created-by-me",
       "name": "Created by Me",
-      "resolver": "created",
-      "jql": "reporter = currentUser() AND created >= -30d AND issuetype not in subTaskIssueTypes() ORDER BY updated DESC",
-      "enabled": true
+      "jql": "project = {{project}} AND reporter = currentUser() AND issuetype not in subTaskIssueTypes() ORDER BY updated DESC",
+      "enabled": true,
+      "pinned": true
     },
     {
       "id": "my-jql",
       "name": "My Custom View",
       "jql": "assignee = currentUser() AND {{sprint_scope}} AND statusCategory != Done ORDER BY updated DESC",
-      "enabled": true
+      "enabled": true,
+      "pinned": false
     },
     {
       "id": "code-review",
       "name": "Code Review Tasks",
-      "jql": "assignee = currentUser() AND issuetype in subTaskIssueTypes() AND sprint in openSprints() ORDER BY updated DESC",
+      "jql": "assignee = currentUser() AND issuetype in subTaskIssueTypes() AND {{sprint_scope}} ORDER BY updated DESC",
       "enabled": false
     }
   ]

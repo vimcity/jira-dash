@@ -14,11 +14,13 @@ type InputModal struct {
 	modal *Modal
 
 	// Input field (with native clipboard support)
-	textInput    textinput.Model
-	inputLabel   string
-	inputHint    string
-	loading      bool
-	transformKey func(string) string // Optional: transform input (e.g., toUpper for issue keys)
+	textInput        textinput.Model
+	inputLabel       string
+	inputHint        string
+	loading          bool
+	suggestions      []string
+	accessoryContent string
+	transformKey     func(string) string // Optional: transform input (e.g., toUpper for issue keys)
 
 	// Callback when submitted
 	onSubmit func(string) tea.Cmd
@@ -26,13 +28,14 @@ type InputModal struct {
 
 // InputModalConfig configures an input modal
 type InputModalConfig struct {
-	Title        string
-	BorderColor  lipgloss.Color
-	Width        int
-	InputLabel   string
-	InputHint    string
-	TransformKey func(string) string // Optional: transform input (e.g., toUpper)
-	OnSubmit     func(string) tea.Cmd
+	Title            string
+	BorderColor      lipgloss.Color
+	Width            int
+	InputLabel       string
+	InputPlaceholder string
+	InputHint        string
+	TransformKey     func(string) string // Optional: transform input (e.g., toUpper)
+	OnSubmit         func(string) tea.Cmd
 }
 
 // NewInputModal creates a new input modal with native text input
@@ -51,7 +54,10 @@ func NewInputModal(config InputModalConfig) *InputModal {
 
 	// Create text input with native clipboard support
 	ti := textinput.New()
-	ti.Placeholder = config.InputHint
+	ti.Placeholder = config.InputPlaceholder
+	if ti.Placeholder == "" {
+		ti.Placeholder = config.InputHint
+	}
 	ti.CharLimit = 0             // No limit
 	ti.Width = config.Width - 10 // Leave room for borders/padding
 
@@ -108,6 +114,26 @@ func (m *InputModal) SetLoading(loading bool) {
 // SetTitle updates the modal title
 func (m *InputModal) SetTitle(title string) {
 	m.modal.SetTitle(title)
+}
+
+func (m *InputModal) SetValue(value string) {
+	m.textInput.SetValue(value)
+}
+
+func (m *InputModal) Value() string {
+	return m.textInput.Value()
+}
+
+func (m *InputModal) SetSuggestions(suggestions []string) {
+	m.suggestions = suggestions
+}
+
+func (m *InputModal) SetAccessoryContent(content string) {
+	m.accessoryContent = content
+}
+
+func (m *InputModal) ContentWidth() int {
+	return m.textInput.Width
 }
 
 // Update handles keyboard input - textinput has native clipboard support
@@ -176,6 +202,14 @@ func (m *InputModal) View() string {
 	// Render native text input (with cursor and clipboard support)
 	content.WriteString(m.textInput.View())
 	content.WriteString("\n")
+	if m.accessoryContent != "" {
+		content.WriteString(m.accessoryContent)
+		content.WriteString("\n")
+	}
+	if len(m.suggestions) > 0 {
+		content.WriteString(styles.Subtle.Render("Tab completes: " + strings.Join(m.suggestions, " · ")))
+		content.WriteString("\n")
+	}
 
 	// Hint text
 	if m.inputHint != "" {

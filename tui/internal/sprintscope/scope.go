@@ -6,8 +6,7 @@ import (
 	"github.com/vimcity/jira-dash/internal/api"
 )
 
-// ResolveCurrentScope returns the first active sprint and its Jira ID.
-// Additional sprint selection belongs to the caller.
+// ResolveCurrentScope returns the first active sprint and IDs for every active sprint.
 func ResolveCurrentScope(client *api.Client) (primary *api.Sprint, sprintIDs []string, err error) {
 	if client == nil {
 		return nil, nil, nil
@@ -21,7 +20,11 @@ func ResolveCurrentScope(client *api.Client) (primary *api.Sprint, sprintIDs []s
 		return nil, nil, nil
 	}
 	primary = &active[0]
-	return primary, []string{primary.ID}, nil
+	sprintIDs = make([]string, 0, len(active))
+	for _, sprint := range active {
+		sprintIDs = append(sprintIDs, sprint.ID)
+	}
+	return primary, sprintIDs, nil
 }
 
 // SprintInClause returns JQL for an explicit sprint scope.

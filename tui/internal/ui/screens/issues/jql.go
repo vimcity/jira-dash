@@ -8,6 +8,28 @@ import (
 	"github.com/vimcity/jira-dash/internal/ui/widgets"
 )
 
+func (i *Issues) openHistoryDropdown(mode string) (tea.Model, tea.Cmd) {
+	history := i.jqlHistory
+	if mode == "filter" {
+		history = i.searchHistory
+	}
+	items := history.GetRecentItems(100)
+	if len(items) == 0 {
+		return i, i.notification.Show("No recent queries", widgets.NotificationInfo)
+	}
+	queries := make([]string, 0, len(items))
+	for index := len(items) - 1; index >= 0; index-- {
+		queries = append(queries, items[index].Query)
+	}
+	i.historyDropdownMode = mode
+	i.historyDropdown.Open(queries)
+	if mode == "jql" {
+		i.showJQLSuggestions = false
+		i.jqlSuggestions = nil
+	}
+	return i, nil
+}
+
 // handleJQLModalInput processes keyboard input for JQL modal.
 func (i *Issues) handleJQLModalInput(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	switch msg.String() {
@@ -39,25 +61,7 @@ func (i *Issues) handleJQLModalInput(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return i, i.notification.Show("Cleared JQL and closed modal", widgets.NotificationSuccess)
 
 	case "ctrl+up":
-		i.jqlHistory.SetValue(i.jqlInputValue)
-		i.jqlHistory.HandleUp()
-		i.jqlInputValue = i.jqlHistory.GetValue()
-		i.jqlInput.SetValue(i.jqlInputValue)
-		i.jqlInput.SetCursor(len([]rune(i.jqlInputValue)))
-		i.jqlCursorPos = len([]rune(i.jqlInputValue))
-		i.showJQLSuggestions = false
-		i.jqlSuggestions = nil
-		return i, nil
-
-	case "ctrl+down":
-		i.jqlHistory.HandleDown()
-		i.jqlInputValue = i.jqlHistory.GetValue()
-		i.jqlInput.SetValue(i.jqlInputValue)
-		i.jqlInput.SetCursor(len([]rune(i.jqlInputValue)))
-		i.jqlCursorPos = len([]rune(i.jqlInputValue))
-		i.showJQLSuggestions = false
-		i.jqlSuggestions = nil
-		return i, nil
+		return i.openHistoryDropdown("jql")
 
 	case "up":
 		if i.showJQLSuggestions && len(i.jqlSuggestions) > 0 {

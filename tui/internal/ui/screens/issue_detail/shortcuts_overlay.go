@@ -41,6 +41,7 @@ func (d *IssueDetail) shortcutHelpLines() []string {
 		"  v           Open selected link in this viewer",
 		"  l           Create link",
 		"  d           Remove selected link",
+		"  c / C       Copy issue key / link",
 		"  j k / ↑ ↓   Move selection",
 		"",
 		lipgloss.NewStyle().Bold(true).Foreground(styles.ColorTeal).Render("Attachments tab"),

@@ -27,7 +27,7 @@ func (d *Dashboard) handleFilterModalInput(msg tea.KeyMsg) tea.Cmd {
 			direction = -1
 		}
 
-		modes := []string{"summary", "status", "issueType"}
+		modes := []string{"summary", "status", "issueType", "assignee", "reporter", "labels"}
 		currentIdx := 0
 		for idx, mode := range modes {
 			if mode == d.filterMode {
@@ -47,6 +47,12 @@ func (d *Dashboard) handleFilterModalInput(msg tea.KeyMsg) tea.Cmd {
 			d.filterInputValue = d.statusFilter
 		case "issueType":
 			d.filterInputValue = d.issueTypeFilter
+		case "assignee":
+			d.filterInputValue = d.assigneeFilter
+		case "reporter":
+			d.filterInputValue = d.reporterFilter
+		case "labels":
+			d.filterInputValue = d.labelsFilter
 		}
 		return nil
 
@@ -59,6 +65,12 @@ func (d *Dashboard) handleFilterModalInput(msg tea.KeyMsg) tea.Cmd {
 			d.statusFilter = d.filterInputValue
 		case "issueType":
 			d.issueTypeFilter = d.filterInputValue
+		case "assignee":
+			d.assigneeFilter = d.filterInputValue
+		case "reporter":
+			d.reporterFilter = d.filterInputValue
+		case "labels":
+			d.labelsFilter = d.filterInputValue
 		}
 		d.refreshCombinedIssuesTable()
 		d.showFilterModal = false
@@ -101,8 +113,30 @@ func (d *Dashboard) issueMatchesFilters(issue api.Issue) bool {
 	}
 
 	// Issue type filter
-	if d.issueTypeFilter != "" {
-		if !utils.FuzzyMatch(issue.IssueType.Name, d.issueTypeFilter) {
+	if d.issueTypeFilter != "" && !utils.FuzzyMatch(issue.IssueType.Name, d.issueTypeFilter) {
+		return false
+	}
+	if d.assigneeFilter != "" {
+		assignee := "unassigned"
+		if issue.Assignee != nil {
+			assignee = issue.Assignee.DisplayName
+		}
+		if !utils.FuzzyMatch(assignee, d.assigneeFilter) {
+			return false
+		}
+	}
+	if d.reporterFilter != "" && !utils.FuzzyMatch(issue.Reporter.DisplayName, d.reporterFilter) {
+		return false
+	}
+	if d.labelsFilter != "" {
+		matched := false
+		for _, label := range issue.Labels {
+			if utils.FuzzyMatch(label, d.labelsFilter) {
+				matched = true
+				break
+			}
+		}
+		if !matched {
 			return false
 		}
 	}
@@ -132,6 +166,9 @@ func (d *Dashboard) renderFilterModal() string {
 		{"Summary/Key", "summary", d.filterValue},
 		{"Status", "status", d.statusFilter},
 		{"Issue Type", "issueType", d.issueTypeFilter},
+		{"Assignee", "assignee", d.assigneeFilter},
+		{"Reporter", "reporter", d.reporterFilter},
+		{"Labels", "labels", d.labelsFilter},
 	}
 
 	for _, row := range rows {
@@ -162,6 +199,12 @@ func (d *Dashboard) renderFilterModal() string {
 	switch d.filterMode {
 	case "issueType":
 		inputLabel = "Issue Type"
+	case "assignee":
+		inputLabel = "Assignee"
+	case "reporter":
+		inputLabel = "Reporter"
+	case "labels":
+		inputLabel = "Labels"
 	default:
 		inputLabel = strings.Title(d.filterMode) //nolint:staticcheck
 	}

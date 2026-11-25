@@ -21,7 +21,16 @@ func (client *Client) SearchIssues(jql string, maxResults int) ([]api.Issue, err
 	q := url.Values{}
 	q.Set("jql", jql)
 	q.Set("maxResults", fmt.Sprintf("%d", maxResults))
-	_, _ = client.FlaggedFieldID()
+	for _, resolve := range []func() (string, error){
+		client.FlaggedFieldID,
+		client.FoundInBuildFieldID,
+		client.FixedInBuildFieldID,
+		client.VerifiedInBuildFieldID,
+	} {
+		if _, err := resolve(); err != nil && !isMissingFieldError(err) {
+			return nil, err
+		}
+	}
 	q.Set("fields", strings.Join(client.searchFieldNames(), ","))
 	body, _, err := client.doAPI("GET", "/search", q, nil)
 	if err != nil {
@@ -66,6 +75,12 @@ func (client *Client) searchFieldNames() []string {
 		client.cfg.JiraSprintField,
 		client.cfg.JiraStoryPointsField,
 		client.storyPointsField,
+		client.foundInBuildField,
+		client.fixedInBuildField,
+		client.verifiedInBuildField,
+		client.cfg.JiraFoundInBuildField,
+		client.cfg.JiraFixedInBuildField,
+		client.cfg.JiraVerifiedInBuildField,
 		client.cfg.JiraFlaggedField,
 		client.flaggedField,
 		client.cfg.JiraEpicLinkField,
@@ -75,7 +90,7 @@ func (client *Client) searchFieldNames() []string {
 	seen := make(map[string]struct{}, len(fields)+len(customFields))
 	out := make([]string, 0, len(fields)+len(customFields))
 	for _, field := range fields {
-		if field == "" {
+		if field == "" || strings.ContainsRune(field, ' ') {
 			continue
 		}
 		if _, ok := seen[field]; ok {
@@ -85,7 +100,7 @@ func (client *Client) searchFieldNames() []string {
 		out = append(out, field)
 	}
 	for _, field := range customFields {
-		if field == "" {
+		if field == "" || strings.ContainsRune(field, ' ') {
 			continue
 		}
 		if _, ok := seen[field]; ok {

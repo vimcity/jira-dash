@@ -498,6 +498,29 @@ func (i *Issues) handleTransitionIssueFromModalCmd(msg widgets.TransitionIssueFr
 // Keyboard Handler
 
 func (i *Issues) handleKeyboard(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	if i.historyDropdown.IsOpen() {
+		query, selected, cmd := i.historyDropdown.Update(msg)
+		if selected {
+			mode := i.historyDropdownMode
+			i.historyDropdownMode = ""
+			if mode == "jql" {
+				i.jqlInputValue = query
+				i.jqlInput.SetValue(query)
+				i.jqlInput.SetCursor(len([]rune(query)))
+				i.syncJQLInputState()
+				i.updateJQLSuggestions()
+			} else if mode == "filter" {
+				i.filterInputValue = query
+			}
+		} else if !i.historyDropdown.IsOpen() {
+			i.historyDropdownMode = ""
+			if i.showJQLModal {
+				i.updateJQLSuggestions()
+			}
+		}
+		return i, cmd
+	}
+
 	// Handle issue detail view input
 	if i.showIssueDetail && i.issueDetail != nil {
 		// Always delegate to issue detail first

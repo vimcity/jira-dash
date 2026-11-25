@@ -267,9 +267,12 @@ func (i *Issues) renderFilterModal() string {
 	if i.searchHistory.IsNavigatingHistory() {
 		content += styles.Info.Render("[Browsing history]") + "  •  "
 	}
+	if i.historyDropdown.IsOpen() && i.historyDropdownMode == "filter" {
+		content += "\n" + i.historyDropdown.View(44) + "\n"
+	}
 	content += widgets.RenderModalHints([]widgets.ModalHint{
 		{Key: "↑↓/Tab", Description: "Switch"},
-		{Key: "Ctrl+↑↓", Description: "History"},
+		{Key: "Ctrl+↑", Description: "Query history"},
 		{Key: "Enter", Description: "Apply"},
 		{Key: "Esc", Description: "Cancel"},
 	})
@@ -303,8 +306,12 @@ func (i *Issues) renderJQLModal() string {
 	// Input field with cursor positioning
 	content += i.renderJQLInput()
 
-	// Fixed-height slot so centered overlay does not shift when suggestions appear.
-	content += i.renderJQLSuggestionSlot()
+	if i.historyDropdown.IsOpen() && i.historyDropdownMode == "jql" {
+		content += i.historyDropdown.View(jqlModalInnerFillWidthCols) + "\n"
+	} else {
+		// Fixed-height slot so centered overlay does not shift when suggestions appear.
+		content += i.renderJQLSuggestionSlot()
+	}
 
 	content += "\n"
 
@@ -318,13 +325,13 @@ func (i *Issues) renderJQLModal() string {
 func (i *Issues) renderJQLModeHelp() string {
 	var content string
 
-	projectKey := i.projectKey
-	if projectKey == "" {
-		projectKey = "<PROJECT>"
-	}
 	content += styles.Subtle.Render("Enter a JQL query to search for issues:") + "\n\n"
 	content += styles.Info.Render("Examples:") + "\n"
-	content += fmt.Sprintf("  • project = %s AND status = \"In Progress\"\n", projectKey)
+	if i.projectKey != "" {
+		content += fmt.Sprintf("  • project = %s AND status = \"In Progress\"\n", i.projectKey)
+	} else {
+		content += "  • status = \"In Progress\" ORDER BY updated DESC\n"
+	}
 	content += "  • assignee = currentUser() ORDER BY created DESC\n"
 	content += "  • labels = frontend AND created >= -7d\n\n"
 
@@ -464,13 +471,13 @@ func (i *Issues) renderJQLHelpText() string {
 			{Key: "Tab/Enter", Description: "Accept"},
 			{Key: "↑↓", Description: "Navigate"},
 			{Key: "Esc", Description: "Close suggestions"},
-			{Key: "Ctrl+↑↓", Description: "History"},
+			{Key: "Ctrl+↑", Description: "Query history"},
 			{Key: "Cmd/Ctrl+V", Description: "Paste"},
 		})
 	}
 	return widgets.RenderModalHints([]widgets.ModalHint{
 		{Key: "Tab", Description: "Suggestions"},
-		{Key: "Ctrl+↑↓", Description: "History"},
+		{Key: "Ctrl+↑", Description: "Query history"},
 		{Key: "Alt+←→", Description: "Jump word"},
 		{Key: "←→", Description: "Move"},
 		{Key: "Ctrl+U", Description: "Clear"},

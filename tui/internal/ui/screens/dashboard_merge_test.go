@@ -4,23 +4,26 @@ import (
 	"testing"
 
 	"github.com/vimcity/jira-dash/internal/api"
+	"github.com/vimcity/jira-dash/internal/config"
 )
 
-func TestMaybeMergeIssuesWaitsForAssignedFetch(t *testing.T) {
-	d := NewDashboardWithClient(nil)
-	d.partialCreated = []api.Issue{{Key: "P-1", IssueType: api.IssueType{Name: "Story"}}}
-	d.createdFetchDone = true
-
-	d.maybeMergeIssues()
-	if len(d.myIssues) != 0 {
-		t.Fatalf("merge ran early with myIssues=%d, want 0", len(d.myIssues))
+func TestRefreshCombinedIssuesTableUsesActiveViewQueryResults(t *testing.T) {
+	dashboard := NewDashboardWithClient(api.NewClient("http://example.test"))
+	profile := config.DashboardProfile{ID: "test-view", Name: "Test View", Enabled: true}
+	dashboard.dashboardProfiles = append(dashboard.dashboardProfiles, profile)
+	dashboard.viewMode = profile.ID
+	dashboard.profileIssues[profile.ID] = []api.Issue{
+		{Key: "PAY-1", Summary: "Show this", IssueType: api.IssueType{Name: "Story"}},
+		{Key: "PAY-2", Summary: "Hide this", IssueType: api.IssueType{Name: "Bug"}},
 	}
+	dashboard.filterValue = "show"
 
-	d.partialAssigned = []api.Issue{{Key: "P-2", IssueType: api.IssueType{Name: "Story"}}}
-	d.assignedFetchDone = true
-	d.maybeMergeIssues()
-
-	if len(d.myIssues) != 2 {
-		t.Fatalf("myIssues len = %d, want 2 after both fetches complete", len(d.myIssues))
+	dashboard.refreshCombinedIssuesTable()
+	if got := dashboard.issuesTable.GetTotalRows(); got != 1 {
+		t.Fatalf("table rows = %d, want 1", got)
+	}
+	issue := dashboard.issuesTable.GetSelectedIssue()
+	if issue == nil || issue.Key != "PAY-1" {
+		t.Fatalf("selected issue = %#v, want PAY-1", issue)
 	}
 }

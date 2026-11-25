@@ -38,6 +38,10 @@ type Bindings struct {
 	ReverseSort       string `json:"reverse_sort"`
 	SearchViews       string `json:"search_views"`
 	ChooseSprintScope string `json:"choose_sprint_scope"`
+	SaveView          string `json:"save_view"`
+	RenameView        string `json:"rename_view"`
+	TogglePin         string `json:"toggle_pin"`
+	DeleteView        string `json:"delete_view"`
 }
 
 var current = Bindings{
@@ -47,6 +51,7 @@ var current = Bindings{
 	SearchIssue: "f", SprintScope: "T", SprintFilter: "t", JQL: "J", EditJQL: "e",
 	LoadMore: "n", Assign: "a", Clone: "K", Flag: "F", CopyIssueKey: "c",
 	Sort: "S", ReverseSort: "R", SearchViews: "T", ChooseSprintScope: "P",
+	SaveView: "L", RenameView: "M", TogglePin: "p", DeleteView: "X",
 }
 
 // Load reads the binding file. Missing files use the checked-in defaults.

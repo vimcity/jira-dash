@@ -26,31 +26,34 @@ type Attachment struct {
 
 // Issue represents a Jira issue from the backend
 type Issue struct {
-	Key           string       `json:"key"`
-	ID            string       `json:"id"`
-	Summary       string       `json:"summary"`
-	Description   string       `json:"description"`
-	Status        Status       `json:"status"`
-	Priority      *Priority    `json:"priority"`
-	IssueType     IssueType    `json:"issue_type"`
-	Assignee      *User        `json:"assignee"`
-	Reporter      User         `json:"reporter"`
-	Created       time.Time    `json:"created"`
-	Updated       time.Time    `json:"updated"`
-	StoryPoints   *int         `json:"story_points"`
-	Labels        []string     `json:"labels"`
-	Flagged       bool         `json:"flagged"`
-	Components    []string     `json:"components"`
-	FixVersions   []Version    `json:"fix_versions"`
-	SprintID      string       `json:"sprint_id"`
-	SprintName    string       `json:"sprint_name"`
-	EpicKey       string       `json:"epic_key"`
-	EpicName      string       `json:"epic_name"`
-	ParentKey     string       `json:"parent_key"`
-	ParentSummary string       `json:"parent_summary"`
-	Subtasks      []string     `json:"subtasks"`
-	LinkedIssues  []IssueLink  `json:"linked_issues"`
-	Attachments   []Attachment `json:"attachments"`
+	Key             string       `json:"key"`
+	ID              string       `json:"id"`
+	Summary         string       `json:"summary"`
+	Description     string       `json:"description"`
+	Status          Status       `json:"status"`
+	Priority        *Priority    `json:"priority"`
+	IssueType       IssueType    `json:"issue_type"`
+	Assignee        *User        `json:"assignee"`
+	Reporter        User         `json:"reporter"`
+	Created         time.Time    `json:"created"`
+	Updated         time.Time    `json:"updated"`
+	StoryPoints     *int         `json:"story_points"`
+	Labels          []string     `json:"labels"`
+	FoundInBuild    string       `json:"found_in_build,omitempty"`
+	FixedInBuild    string       `json:"fixed_in_build,omitempty"`
+	VerifiedInBuild string       `json:"verified_in_build,omitempty"`
+	Flagged         bool         `json:"flagged"`
+	Components      []string     `json:"components"`
+	FixVersions     []Version    `json:"fix_versions"`
+	SprintID        string       `json:"sprint_id"`
+	SprintName      string       `json:"sprint_name"`
+	EpicKey         string       `json:"epic_key"`
+	EpicName        string       `json:"epic_name"`
+	ParentKey       string       `json:"parent_key"`
+	ParentSummary   string       `json:"parent_summary"`
+	Subtasks        []string     `json:"subtasks"`
+	LinkedIssues    []IssueLink  `json:"linked_issues"`
+	Attachments     []Attachment `json:"attachments"`
 }
 
 // EffectiveStoryPoints returns the explicitly configured story-point value.

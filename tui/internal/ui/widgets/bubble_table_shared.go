@@ -2,6 +2,7 @@ package widgets
 
 import (
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/charmbracelet/lipgloss"
@@ -13,15 +14,17 @@ import (
 
 // Shared bubble-table column keys.
 const (
-	tblColSection  = "section"
-	tblColType     = "type"
-	tblColKey      = "key"
-	tblColSummary  = "summary"
-	tblColStatus   = "status"
-	tblColAssignee = "assignee"
-	tblColReporter = "reporter"
-	tblColPoints   = "points"
-	tblColUpdated  = "updated"
+	tblColType          = "type"
+	tblColKey           = "key"
+	tblColSummary       = "summary"
+	tblColStatus        = "status"
+	tblColAssignee      = "assignee"
+	tblColReporter      = "reporter"
+	tblColPoints        = "points"
+	tblColUpdated       = "updated"
+	tblColFoundBuild    = "found_build"
+	tblColFixedBuild    = "fixed_build"
+	tblColVerifiedBuild = "verified_build"
 )
 
 const (
@@ -34,8 +37,8 @@ const (
 	bubbleSummaryMaxWidth    = 9999
 	bubbleKeyColumnWidth     = 14
 	bubbleTypeColumnWidth    = 3
-	bubbleSectionColumnWidth = 16
 	bubblePointsColumnWidth  = 3
+	bubbleBuildColumnWidth   = 16
 )
 
 type bubbleColumnDef struct {
@@ -49,10 +52,10 @@ type bubbleColumnDef struct {
 }
 
 type bubbleTableOptions struct {
-	showSection     bool
 	showPoints      bool
 	showReporter    bool
 	showUpdated     bool
+	showBuildFields bool
 	compactAssignee bool
 }
 
@@ -90,12 +93,6 @@ func buildBubbleColumnDefs(opts bubbleTableOptions, sortColumn ColumnType, sortD
 	}
 
 	columns := []bubbleColumnDef{}
-	if opts.showSection {
-		columns = append(columns, bubbleColumnDef{
-			tblColSection, addSort("SECTION", ColSection), bubbleSectionColumnWidth, bubbleSectionColumnWidth, 0,
-			lipgloss.NewStyle().Foreground(styles.ColorPink).Bold(true), ColSection,
-		})
-	}
 
 	assigneeWidth := bubblePeopleColumnWidth
 	if opts.compactAssignee {
@@ -126,6 +123,13 @@ func buildBubbleColumnDefs(opts bubbleTableOptions, sortColumn ColumnType, sortD
 			tblColUpdated, addSort("AGO", ColUpdated), bubbleUpdatedColumnWidth, bubbleUpdatedColumnWidth, 0,
 			lipgloss.NewStyle().Foreground(styles.ColorYellow), ColUpdated,
 		})
+	}
+	if opts.showBuildFields {
+		columns = append(columns,
+			bubbleColumnDef{tblColFoundBuild, "FOUND IN BUILD", bubbleBuildColumnWidth, bubbleBuildColumnWidth, 0, lipgloss.NewStyle().Foreground(styles.ColorText), ColIndex},
+			bubbleColumnDef{tblColFixedBuild, "FIXED IN BUILD", bubbleBuildColumnWidth, bubbleBuildColumnWidth, 0, lipgloss.NewStyle().Foreground(styles.ColorText), ColIndex},
+			bubbleColumnDef{tblColVerifiedBuild, "VERIFIED IN BUILD", bubbleBuildColumnWidth, bubbleBuildColumnWidth, 0, lipgloss.NewStyle().Foreground(styles.ColorText), ColIndex},
+		)
 	}
 
 	return columns
@@ -274,13 +278,13 @@ func formatTableSummaryWithFilter(issue api.Issue, highlighted bool, filter stri
 	return utils.FormatSummaryWithHighlightedBracketsAndMatchesGlobal(summary, filter, base)
 }
 
-func buildIssueRowDataWithFilter(issue api.Issue, opts bubbleTableOptions, section string, now time.Time, highlighted bool, filter string) table.RowData {
-	rowData := buildIssueRowData(issue, opts, section, now, highlighted)
+func buildIssueRowDataWithFilter(issue api.Issue, opts bubbleTableOptions, now time.Time, highlighted bool, filter string) table.RowData {
+	rowData := buildIssueRowData(issue, opts, now, highlighted)
 	rowData[tblColSummary] = formatTableSummaryWithFilter(issue, highlighted, filter)
 	return rowData
 }
 
-func buildIssueRowData(issue api.Issue, opts bubbleTableOptions, section string, now time.Time, highlighted bool) table.RowData {
+func buildIssueRowData(issue api.Issue, opts bubbleTableOptions, now time.Time, highlighted bool) table.RowData {
 	rowData := table.RowData{
 		tblColType:     TableTypeCell(issue.IssueType),
 		tblColKey:      TableKeyCell(issue.Key, issue.Flagged),
@@ -289,13 +293,6 @@ func buildIssueRowData(issue api.Issue, opts bubbleTableOptions, section string,
 		tblColAssignee: TableAssigneeCell(issue.Assignee),
 	}
 
-	if opts.showSection {
-		sectionStyle := lipgloss.NewStyle().Foreground(styles.ColorPink).Bold(true)
-		if highlighted {
-			sectionStyle = sectionStyle.Inherit(tableSummaryBaseStyle(true))
-		}
-		rowData[tblColSection] = table.NewStyledCell(section, sectionStyle)
-	}
 	if opts.showPoints {
 		rowData[tblColPoints] = TablePointsCell(issue)
 	}
@@ -305,8 +302,24 @@ func buildIssueRowData(issue api.Issue, opts bubbleTableOptions, section string,
 	if opts.showUpdated {
 		rowData[tblColUpdated] = TableUpdatedCell(issue.Updated, now)
 	}
+	if opts.showBuildFields {
+		rowData[tblColFoundBuild] = issueBuildValueCell(issue, issue.FoundInBuild)
+		rowData[tblColFixedBuild] = issueBuildValueCell(issue, issue.FixedInBuild)
+		rowData[tblColVerifiedBuild] = issueBuildValueCell(issue, issue.VerifiedInBuild)
+	}
 
 	return rowData
+}
+
+func issueBuildValueCell(issue api.Issue, value string) table.StyledCell {
+	issueType := strings.ToLower(strings.TrimSpace(issue.IssueType.Name))
+	if issueType != "bug" && !strings.Contains(issueType, "defect") {
+		return table.NewStyledCell("", styles.Subtle)
+	}
+	if strings.TrimSpace(value) == "" {
+		return table.NewStyledCell("-", styles.Subtle)
+	}
+	return table.NewStyledCell(strings.TrimSpace(value), lipgloss.NewStyle().Foreground(styles.ColorText))
 }
 
 func SortAPIIssuesByColumn(issues []api.Issue, col ColumnType, desc bool) {
@@ -374,13 +387,6 @@ func SortAPIIssuesByColumn(issues []api.Issue, col ColumnType, desc bool) {
 
 func sortDashboardIssuesByColumn(issues []DashboardIssue, col ColumnType, desc bool) {
 	switch col {
-	case ColSection:
-		sort.Slice(issues, func(i, j int) bool {
-			if desc {
-				return issues[i].Section > issues[j].Section
-			}
-			return issues[i].Section < issues[j].Section
-		})
 	case ColKey:
 		sort.Slice(issues, func(i, j int) bool {
 			if desc {
@@ -433,14 +439,14 @@ func sortDashboardIssuesByColumn(issues []DashboardIssue, col ColumnType, desc b
 	}
 }
 
-func buildIssueRows(issues []api.Issue, opts bubbleTableOptions, section string, highlightIndex int, now time.Time) []table.Row {
-	return buildIssueRowsWithFilter(issues, opts, section, highlightIndex, now, "")
+func buildIssueRows(issues []api.Issue, opts bubbleTableOptions, highlightIndex int, now time.Time) []table.Row {
+	return buildIssueRowsWithFilter(issues, opts, highlightIndex, now, "")
 }
 
-func buildIssueRowsWithFilter(issues []api.Issue, opts bubbleTableOptions, section string, highlightIndex int, now time.Time, filter string) []table.Row {
+func buildIssueRowsWithFilter(issues []api.Issue, opts bubbleTableOptions, highlightIndex int, now time.Time, filter string) []table.Row {
 	rows := make([]table.Row, len(issues))
 	for i, issue := range issues {
-		rows[i] = table.NewRow(buildIssueRowDataWithFilter(issue, opts, section, now, i == highlightIndex, filter))
+		rows[i] = table.NewRow(buildIssueRowDataWithFilter(issue, opts, now, i == highlightIndex, filter))
 	}
 	return rows
 }
@@ -448,7 +454,7 @@ func buildIssueRowsWithFilter(issues []api.Issue, opts bubbleTableOptions, secti
 func buildDashboardRows(issues []DashboardIssue, opts bubbleTableOptions, highlightIndex int, now time.Time) []table.Row {
 	rows := make([]table.Row, len(issues))
 	for i, dashIssue := range issues {
-		rows[i] = table.NewRow(buildIssueRowData(dashIssue.Issue, opts, dashIssue.Section, now, i == highlightIndex))
+		rows[i] = table.NewRow(buildIssueRowData(dashIssue.Issue, opts, now, i == highlightIndex))
 	}
 	return rows
 }

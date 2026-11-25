@@ -27,10 +27,15 @@ type Client struct {
 
 	mutex sync.Mutex
 	// Resolved custom field IDs (cached after first successful read)
-	storyPointsField  string
-	epicLinkField     string
-	fixedInBuildField string
-	flaggedField      string
+	storyPointsField     string
+	epicLinkField        string
+	foundInBuildField    string
+	fixedInBuildField    string
+	verifiedInBuildField string
+	flaggedField         string
+	jiraFields           map[string]string // normalized name -> field ID
+	jiraFieldsLoaded     bool
+	jiraFieldsErr        error
 	// Epic issue type IDs from GET /project/{key} (cached); ListEpics filters by issuetype ID only.
 	epicIssueTypeIDSet map[string]struct{}
 }
@@ -88,14 +93,27 @@ func (client *Client) authHeader() http.Header {
 	h := make(http.Header)
 	h.Set("Accept", "application/json")
 	h.Set("Content-Type", "application/json")
-	switch strings.ToLower(client.cfg.JiraAuthType) {
-	case "basic":
-		// Jira Cloud style: email:token as basic — same pattern as Python backend
-		h.Set("Authorization", "Basic "+basicAuth(client.cfg.JiraEmail, client.cfg.JiraAPIToken))
+	token := client.cfg.JiraAPIToken
+	mode := strings.ToLower(strings.TrimSpace(client.cfg.JiraAuthType))
+	encodedBasic := isEncodedBasicAuth(client.cfg.JiraEmail, token)
+	switch {
+	case mode == "basic" && !encodedBasic:
+		h.Set("Authorization", "Basic "+basicAuth(client.cfg.JiraEmail, token))
+	case mode == "basic" || ((mode == "auto" || mode == "") && encodedBasic):
+		h.Set("Authorization", "Basic "+token)
 	default:
-		h.Set("Authorization", "Bearer "+client.cfg.JiraAPIToken)
+		h.Set("Authorization", "Bearer "+token)
 	}
 	return h
+}
+
+func isEncodedBasicAuth(email, token string) bool {
+	decoded, err := base64.StdEncoding.DecodeString(token)
+	if err != nil {
+		return false
+	}
+	user, password, ok := strings.Cut(string(decoded), ":")
+	return ok && password != "" && email != "" && strings.EqualFold(user, email)
 }
 
 func basicAuth(user, pass string) string {

@@ -1,13 +1,37 @@
 package issue_detail
 
 import (
+	"os"
 	"os/exec"
 	"runtime"
 
+	osc52 "github.com/aymanbagabas/go-osc52/v2"
 	tea "github.com/charmbracelet/bubbletea"
 )
 
 // openInBrowser returns a command to open a URL in the default browser
+func copyToClipboard(text string) tea.Cmd {
+	return func() tea.Msg {
+		if runtime.GOOS != "windows" {
+			_, _ = osc52.New(text).WriteTo(os.Stderr)
+			return nil
+		}
+
+		cmd := exec.Command("clip")
+		pipe, err := cmd.StdinPipe()
+		if err != nil {
+			return nil
+		}
+		if err := cmd.Start(); err != nil {
+			return nil
+		}
+		_, _ = pipe.Write([]byte(text))
+		_ = pipe.Close()
+		_ = cmd.Wait()
+		return nil
+	}
+}
+
 func openInBrowser(url string) tea.Cmd {
 	return func() tea.Msg {
 		var cmd *exec.Cmd

@@ -108,7 +108,7 @@ func (d *IssueDetail) renderLinkedIssuesTab() string {
 	}
 
 	lines = append(lines, "")
-	lines = append(lines, styles.Subtle.Render("l create · j/k move · d unlink · enter browser · v open here"))
+	lines = append(lines, styles.Subtle.Render("l create · j/k move · d unlink · enter browser · v open here · c copy key · C copy link"))
 
 	return lipgloss.JoinVertical(lipgloss.Left, lines...)
 }

@@ -12,37 +12,45 @@ import (
 // resolver profiles use built-in post-processing for workflows that need more
 // than a single Jira query.
 type DashboardProfile struct {
-	ID       string `json:"id"`
-	Name     string `json:"name"`
-	JQL      string `json:"jql,omitempty"`
-	Resolver string `json:"resolver,omitempty"`
-	Enabled  bool   `json:"enabled"`
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	JQL         string `json:"jql,omitempty"`
+	Resolver    string `json:"resolver,omitempty"` // Deprecated; translated to JQL for older configs.
+	Enabled     bool   `json:"enabled"`
+	Pinned      bool   `json:"pinned,omitempty"`
+	DefaultView bool   `json:"default_view,omitempty"`
 }
 
 // DefaultDashboardProfiles returns generic views that work without a config file.
 func DefaultDashboardProfiles() []DashboardProfile {
-	createdJQL := "reporter = currentUser() AND issuetype not in subTaskIssueTypes() ORDER BY updated DESC"
-	if lookback := CreatedIssueLookbackDays(); lookback > 0 {
-		createdJQL = fmt.Sprintf("reporter = currentUser() AND created >= -%dd AND issuetype not in subTaskIssueTypes() ORDER BY updated DESC", lookback)
-	}
+	issueTypeClause := "issuetype not in subTaskIssueTypes()"
 	return []DashboardProfile{
 		{
-			ID:       "assigned",
-			Name:     "Assigned to Me",
-			Resolver: "assigned_sprint",
-			Enabled:  true,
+			ID:          "project-issues",
+			Name:        "All Issues",
+			JQL:         "project = {{project}} AND " + issueTypeClause + " ORDER BY updated DESC",
+			Enabled:     true,
+			Pinned:      true,
+			DefaultView: true,
 		},
 		{
-			ID:       "created",
-			Name:     "Created by Me",
-			Resolver: "created",
-			JQL:      createdJQL,
-			Enabled:  true,
+			ID:      "assigned-current-sprints",
+			Name:    "Assigned to Me · Current Sprints",
+			JQL:     "project = {{project}} AND assignee = currentUser() AND {{sprint_scope}} AND " + issueTypeClause + " ORDER BY updated DESC",
+			Enabled: true,
+			Pinned:  true,
+		},
+		{
+			ID:      "created-by-me",
+			Name:    "Created by Me",
+			JQL:     "project = {{project}} AND reporter = currentUser() AND " + issueTypeClause + " ORDER BY updated DESC",
+			Enabled: true,
+			Pinned:  true,
 		},
 		{
 			ID:      "code-review",
 			Name:    "Code Review Tasks",
-			JQL:     "assignee = currentUser() AND issuetype in subTaskIssueTypes() AND sprint in openSprints() ORDER BY updated DESC",
+			JQL:     "assignee = currentUser() AND issuetype in subTaskIssueTypes() AND {{sprint_scope}} ORDER BY updated DESC",
 			Enabled: false,
 		},
 	}
@@ -88,7 +96,20 @@ func mergeDashboardProfiles(overrides []DashboardProfile) []DashboardProfile {
 	for index, profile := range defaults {
 		byID[profile.ID] = index
 	}
+	seenOverrides := make(map[string]bool)
 	for _, override := range normalizeDashboardProfiles(overrides) {
+		switch override.ID {
+		case "assigned":
+			override.ID = "assigned-current-sprints"
+			override.Pinned = true
+		case "created":
+			override.ID = "created-by-me"
+			override.Pinned = true
+		}
+		if seenOverrides[override.ID] {
+			continue
+		}
+		seenOverrides[override.ID] = true
 		if index, ok := byID[override.ID]; ok {
 			defaults[index] = override
 			continue
@@ -116,6 +137,48 @@ func normalizeDashboardProfiles(profiles []DashboardProfile) []DashboardProfile 
 		out = append(out, profile)
 	}
 	return out
+}
+
+// SaveDashboardProfiles persists named views under the user's Jira TUI config.
+func SaveDashboardProfiles(profiles []DashboardProfile) error {
+	path, err := dashboardConfigPathForWrite()
+	if err != nil {
+		return err
+	}
+	profiles = normalizeDashboardProfiles(profiles)
+	pinned := 0
+	for _, profile := range profiles {
+		if profile.Pinned {
+			pinned++
+		}
+	}
+	if pinned > 10 {
+		return fmt.Errorf("at most 10 dashboard views can be pinned")
+	}
+	data, err := json.MarshalIndent(struct {
+		Dashboards []DashboardProfile `json:"dashboards"`
+	}{Dashboards: profiles}, "", "  ")
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+		return err
+	}
+	return os.WriteFile(path, append(data, '\n'), 0600)
+}
+
+func dashboardConfigPathForWrite() (string, error) {
+	if explicit := strings.TrimSpace(os.Getenv("JIRA_TUI_DASHBOARDS_FILE")); explicit != "" {
+		return explicit, nil
+	}
+	if configHome := strings.TrimSpace(os.Getenv("XDG_CONFIG_HOME")); configHome != "" {
+		return filepath.Join(configHome, "jira-tui", "dashboards.json"), nil
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(home, ".config", "jira-tui", "dashboards.json"), nil
 }
 
 // ExpandDashboardJQL expands dashboard placeholders using open sprints.

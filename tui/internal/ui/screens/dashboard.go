@@ -3,10 +3,14 @@ package screens
 import (
 	"fmt"
 	"strings"
+	"sync"
+	"sync/atomic"
+	"unicode"
 
 	"github.com/charmbracelet/bubbles/spinner"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 	"github.com/vimcity/jira-dash/internal/api"
 	"github.com/vimcity/jira-dash/internal/config"
 	"github.com/vimcity/jira-dash/internal/sprintscope"
@@ -27,23 +31,37 @@ type dashboardCacheLoadedMsg struct {
 	err   error
 }
 
-// Three separate messages — one per parallel JQL query.
-// The dashboard merges them when all three have arrived.
-type assignedIssuesLoadedMsg struct {
-	issues []api.Issue
-	sprint *api.Sprint
-	err    error
-}
+type dashboardCacheSavedMsg struct{ err error }
 
-type createdIssuesLoadedMsg struct {
-	issues []api.Issue
-	err    error
+type cachedDashboardProfile struct {
+	JQL    string      `json:"jql"`
+	Issues []api.Issue `json:"issues"`
 }
 
 type dashboardProfileLoadedMsg struct {
-	id     string
-	issues []api.Issue
-	err    error
+	id         string
+	generation int
+	issues     []api.Issue
+	err        error
+}
+
+type dashboardAdhocLoadedMsg struct {
+	generation int
+	issues     []api.Issue
+	err        error
+}
+
+type dashboardJQLSubmittedMsg struct {
+	jql string
+}
+
+type dashboardJQLUsersLoadedMsg struct {
+	members []api.TeamMember
+	err     error
+}
+
+type dashboardQueryNameSubmittedMsg struct {
+	name string
 }
 
 type dashboardSprintScopeLoadedMsg struct {
@@ -52,49 +70,49 @@ type dashboardSprintScopeLoadedMsg struct {
 	err        error
 }
 
-type activeSprintLoadedMsg struct {
-	sprint *api.Sprint
-	err    error
-}
-
 type Dashboard struct {
-	width     int
-	height    int
-	apiClient *api.Client
-	spinner   spinner.Model
+	width             int
+	height            int
+	apiClient         *api.Client
+	spinner           spinner.Model
+	spinnerRunning    bool
+	cacheSaveMu       sync.Mutex
+	cacheSaveRevision atomic.Uint64
 
 	// State
-	loading      bool
-	dataLoaded   bool // Track if data has been loaded at least once
-	err          error
-	currentUser  *api.User
-	activeSprint *api.Sprint // Active sprint from API (source of truth)
-	myIssues     []api.Issue
-	sprintIssues []api.Issue // Issues assigned to me in active sprint
-	createdByMe  []api.Issue // Issues returned by the Created dashboard profile
-
-	// Issue fetch tracking — merge only after both JQL queries complete.
-	createdFetchDone  bool
-	assignedFetchDone bool
-	partialAssigned   []api.Issue
-	partialCreated    []api.Issue
-
-	// Raw "assignee = me AND sprint in openSprints()" results. JQL already scopes sprint work;
-	// we must not require SprintName on the model (sprint custom field IDs differ per Jira site).
-	assignedSprintJQL []api.Issue
-	// True after a fresh merge (or cache load with split) so categorizeIssues uses assignedSprintJQL.
-	sprintAssignTrustsJQL bool
-
+	dataLoaded  bool // Track if data has been loaded at least once
+	err         error
+	currentUser *api.User
 	// Named dashboard views
-	viewMode          string
-	dashboardProfiles []config.DashboardProfile
-	profileIssues     map[string][]api.Issue
-	profileLoading    map[string]bool
-	dashboardSelector *widgets.SelectorModal
-	profileLoadError  error
-	sprintScopeModal  *widgets.SprintSelectorModal
-	sprintScopeIDs    []string
-	sprintScope       []api.Sprint
+	viewMode           string
+	dashboardProfiles  []config.DashboardProfile
+	profileIssues      map[string][]api.Issue
+	profileLoading     map[string]bool
+	profileFresh       map[string]bool
+	profileGeneration  map[string]int
+	adhocGeneration    int
+	adhocLoading       bool
+	dashboardSelector  *widgets.SelectorModal
+	jqlHistoryDropdown *widgets.RecentQueryDropdown
+	adhocViewName      string // Custom name for ad-hoc JQL view
+	confirmDeleteView  bool
+	deleteViewID       string
+	jqlUsers           []api.TeamMember
+	jqlUsersLoaded     bool
+	jqlUsersLoading    bool
+	profileLoadError   error
+	resultsLimit       int
+	jqlHistory         *widgets.SearchHistoryInput
+	adhocJQL           string
+	pendingViewJQL     string
+	pendingViewID      string
+	pendingViewAction  string
+	jqlModal           *widgets.InputModal
+	searchModal        *widgets.InputModal
+	viewNameModal      *widgets.InputModal
+	sprintScopeModal   *widgets.SprintSelectorModal
+	sprintScopeIDs     []string
+	sprintScope        []api.Sprint
 
 	// Bubble-table for unified issue display
 	issuesTable *widgets.BubbleDashboardTable
@@ -124,6 +142,9 @@ type Dashboard struct {
 	filterValue      string // Applied summary/key filter
 	statusFilter     string // Applied status filter
 	issueTypeFilter  string // Applied issue type filter
+	assigneeFilter   string
+	reporterFilter   string
+	labelsFilter     string
 
 	// Assignee autocomplete (for 'a' key on table rows)
 	assignAutocomplete   *widgets.Autocomplete
@@ -139,25 +160,39 @@ func NewDashboard() *Dashboard {
 func NewDashboardWithClient(client *api.Client) *Dashboard {
 	s := spinner.New()
 	s.Spinner = spinner.Dot
-	s.Style = lipgloss.NewStyle().Foreground(styles.ColorBase).Bold(true)
+	s.Style = lipgloss.NewStyle().Foreground(styles.ColorLavender).Bold(true)
 
 	profiles, profileErr := config.LoadDashboardProfiles()
 	if len(profiles) == 0 {
 		profiles = config.DefaultDashboardProfiles()
 	}
-	viewMode := "assigned"
+	viewMode := "project-issues"
 	for _, profile := range profiles {
-		if profile.Enabled {
+		if profile.Enabled && profile.DefaultView {
 			viewMode = profile.ID
 			break
+		}
+	}
+	viewExists := false
+	for _, profile := range profiles {
+		if profile.ID == viewMode && profile.Enabled {
+			viewExists = true
+			break
+		}
+	}
+	if !viewExists {
+		for _, profile := range profiles {
+			if profile.Enabled {
+				viewMode = profile.ID
+				break
+			}
 		}
 	}
 
 	d := &Dashboard{
 		apiClient:          client,
-		loading:            true,
 		spinner:            s,
-		issuesTable:        widgets.NewBubbleDashboardTable(100, 20, "󰸗 My Issues"), // Will be resized on WindowSizeMsg
+		issuesTable:        widgets.NewBubbleDashboardTable(100, 20), // Will be resized on WindowSizeMsg
 		subtasksModal:      widgets.NewSubtasksModalWithClient(client),
 		transitionModal:    widgets.NewTransitionModalWithClient(client),
 		resolveDefectModal: widgets.NewResolveDefectModal(),
@@ -168,16 +203,52 @@ func NewDashboardWithClient(client *api.Client) *Dashboard {
 		dashboardProfiles:  profiles,
 		profileIssues:      make(map[string][]api.Issue),
 		profileLoading:     make(map[string]bool),
+		profileFresh:       make(map[string]bool),
+		profileGeneration:  make(map[string]int),
+		resultsLimit:       150,
+		jqlHistory:         widgets.NewSearchHistoryInput("dashboard-jql"),
+		jqlHistoryDropdown: widgets.NewRecentQueryDropdown(),
 		dashboardSelector: widgets.NewSelectorModal(widgets.SelectorConfig{
-			Title:       "Dashboards",
+			Title:       "Saved Views",
 			Icon:        "󰕮",
 			Color:       styles.ColorBlue,
 			Width:       64,
-			Placeholder: "Search dashboards...",
+			Placeholder: "Search saved views...",
 		}),
 		profileLoadError: profileErr,
 		sprintScopeModal: widgets.NewSprintSelectorModalWithClient(client, nil),
 	}
+	d.jqlModal = widgets.NewInputModal(widgets.InputModalConfig{
+		Title:            "JQL",
+		BorderColor:      styles.ColorBlue,
+		Width:            100,
+		InputPlaceholder: "Enter a JQL query...",
+		OnSubmit: func(jql string) tea.Cmd {
+			return func() tea.Msg { return dashboardJQLSubmittedMsg{jql: jql} }
+		},
+	})
+	d.viewNameModal = widgets.NewInputModal(widgets.InputModalConfig{
+		Title:       "Name Saved View",
+		BorderColor: styles.ColorBlue,
+		Width:       60,
+		InputLabel:  "View name",
+		InputHint:   "e.g. PROJ-123",
+		OnSubmit: func(name string) tea.Cmd {
+			return func() tea.Msg { return dashboardQueryNameSubmittedMsg{name: name} }
+		},
+	})
+	d.searchModal = widgets.NewInputModal(widgets.InputModalConfig{
+		Title: "Find Issue by Key", BorderColor: styles.ColorBlue, Width: 50,
+		InputLabel: "Issue key", InputHint: "e.g. PROJ-123",
+		TransformKey: strings.ToUpper,
+		OnSubmit: func(value string) tea.Cmd {
+			key := strings.TrimSpace(value)
+			return func() tea.Msg {
+				issue, err := client.GetIssue(key)
+				return messages.IssueSearchedMsg{Issue: issue, Err: err}
+			}
+		},
+	})
 	d.assignAutocomplete = widgets.NewAutocomplete(client)
 	return d
 }
@@ -191,6 +262,19 @@ func (d *Dashboard) dashboardProfile(id string) (config.DashboardProfile, bool) 
 	return config.DashboardProfile{}, false
 }
 
+func (d *Dashboard) dashboardProfileJQL(profile config.DashboardProfile) string {
+	jql := profile.JQL
+	if jql == "" {
+		switch profile.Resolver {
+		case "assigned_sprint":
+			jql = "project = {{project}} AND assignee = currentUser() AND {{sprint_scope}} AND " + api.ExcludeSubtasksJQLClause + " ORDER BY updated DESC"
+		case "created":
+			jql = "project = {{project}} AND reporter = currentUser() AND " + api.ExcludeSubtasksJQLClause + " ORDER BY updated DESC"
+		}
+	}
+	return config.ExpandDashboardJQLWithScope(jql, d.apiClient.JiraProjectKey, d.dashboardSprintClause())
+}
+
 func (d *Dashboard) enabledDashboardProfiles() []config.DashboardProfile {
 	profiles := make([]config.DashboardProfile, 0, len(d.dashboardProfiles))
 	for _, profile := range d.dashboardProfiles {
@@ -199,6 +283,27 @@ func (d *Dashboard) enabledDashboardProfiles() []config.DashboardProfile {
 		}
 	}
 	return profiles
+}
+
+func (d *Dashboard) pinnedDashboardProfiles() []config.DashboardProfile {
+	profiles := make([]config.DashboardProfile, 0, 10)
+	for _, profile := range d.dashboardProfiles {
+		if profile.Enabled && profile.Pinned && len(profiles) < 10 {
+			profiles = append(profiles, profile)
+		}
+	}
+	return profiles
+}
+
+func dashboardSelectorWidth(terminalWidth int) int {
+	width := terminalWidth - 8
+	if width > 72 {
+		return 72
+	}
+	if width < 40 {
+		return 40
+	}
+	return width
 }
 
 func (d *Dashboard) openDashboardSelector() tea.Cmd {
@@ -211,7 +316,7 @@ func (d *Dashboard) openDashboardSelector() tea.Cmd {
 			IsSelected:  profile.ID == d.viewMode,
 		})
 	}
-	d.dashboardSelector.SetWidth(d.width)
+	d.dashboardSelector.SetWidth(dashboardSelectorWidth(d.width))
 	return d.dashboardSelector.Show("dashboard", items)
 }
 
@@ -220,34 +325,46 @@ func (d *Dashboard) selectDashboard(id string) tea.Cmd {
 	if !ok || !profile.Enabled {
 		return nil
 	}
+	if d.viewMode != id {
+		d.resultsLimit = 150
+		if loadedCount := len(d.profileIssues[id]); loadedCount > d.resultsLimit {
+			d.resultsLimit = loadedCount
+		}
+	}
 	d.viewMode = id
-	if profile.Resolver == "" && profile.JQL != "" {
-		if d.profileLoading[id] {
-			return nil
-		}
-		if _, loaded := d.profileIssues[id]; !loaded {
-			d.profileLoading[id] = true
-			d.profileLoadError = nil
-			return tea.Batch(d.spinner.Tick, d.loadDashboardProfile(profile))
-		}
+	if d.profileLoading[id] {
+		return nil
+	}
+	if _, loaded := d.profileIssues[id]; !loaded {
+		d.profileLoading[id] = true
+		d.profileLoadError = nil
+		return tea.Batch(d.startSpinner(), d.loadDashboardProfile(profile))
 	}
 	d.refreshCombinedIssuesTable()
 	return nil
 }
 
 func (d *Dashboard) cycleDashboard() tea.Cmd {
+	return d.cycleDashboardBy(1)
+}
+
+func (d *Dashboard) cycleDashboardBy(direction int) tea.Cmd {
 	profiles := d.enabledDashboardProfiles()
 	if len(profiles) == 0 {
 		return nil
 	}
-	current := 0
+	current := -1
 	for index, profile := range profiles {
 		if profile.ID == d.viewMode {
 			current = index
 			break
 		}
 	}
-	return d.selectDashboard(profiles[(current+1)%len(profiles)].ID)
+	if current < 0 && direction < 0 {
+		current = 0
+	}
+	next := (current + direction + len(profiles)) % len(profiles)
+	return d.selectDashboard(profiles[next].ID)
 }
 
 func (d *Dashboard) dashboardSprintClause() string {
@@ -267,7 +384,7 @@ func (d *Dashboard) loadDashboardSprintScope() tea.Cmd {
 		if scopeErr != nil {
 			return dashboardSprintScopeLoadedMsg{err: scopeErr}
 		}
-		return dashboardSprintScopeLoadedMsg{sprints: all, currentIDs: currentIDs}
+		return dashboardSprintScopeLoadedMsg{sprints: sprintscope.NearbySprints(all, currentIDs), currentIDs: currentIDs}
 	}
 }
 
@@ -277,59 +394,370 @@ func (d *Dashboard) applyDashboardSprintScope(sprints []api.Sprint) tea.Cmd {
 	for _, sprint := range sprints {
 		d.sprintScopeIDs = append(d.sprintScopeIDs, sprint.ID)
 	}
+	for _, profile := range d.dashboardProfiles {
+		if strings.Contains(profile.JQL, "{{sprint_scope}}") || profile.Resolver == "assigned_sprint" {
+			delete(d.profileIssues, profile.ID)
+			d.profileLoading[profile.ID] = false
+		}
+	}
+	if d.viewMode == "adhoc" && strings.Contains(d.adhocJQL, "{{sprint_scope}}") {
+		return d.reloadCurrentView()
+	}
 	profile, ok := d.dashboardProfile(d.viewMode)
-	if !ok {
+	if !ok || (!strings.Contains(profile.JQL, "{{sprint_scope}}") && profile.Resolver != "assigned_sprint") {
 		return nil
 	}
-	if profile.Resolver == "assigned_sprint" {
-		return d.loadAssignedIssues(false)
+	return d.selectDashboard(profile.ID)
+}
+
+func (d *Dashboard) loadDashboardProfile(profile config.DashboardProfile) tea.Cmd {
+	jql := d.dashboardProfileJQL(profile)
+	limit := d.resultsLimit
+	d.profileGeneration[profile.ID]++
+	generation := d.profileGeneration[profile.ID]
+	return func() tea.Msg {
+		issues, err := d.apiClient.SearchIssuesJQL(jql, limit)
+		return dashboardProfileLoadedMsg{id: profile.ID, generation: generation, issues: issues, err: err}
 	}
-	if profile.Resolver == "created" {
-		return d.loadCreatedIssues()
+}
+
+func (d *Dashboard) loadAdhocQuery() tea.Cmd {
+	jql := config.ExpandDashboardJQLWithScope(d.adhocJQL, d.apiClient.JiraProjectKey, d.dashboardSprintClause())
+	limit := d.resultsLimit
+	d.adhocGeneration++
+	generation := d.adhocGeneration
+	return func() tea.Msg {
+		issues, err := d.apiClient.SearchIssuesJQL(jql, limit)
+		return dashboardAdhocLoadedMsg{generation: generation, issues: issues, err: err}
 	}
-	if strings.Contains(profile.JQL, "{{sprint_scope}}") {
-		delete(d.profileIssues, profile.ID)
-		return d.selectDashboard(profile.ID)
+}
+
+func (d *Dashboard) reloadCurrentView() tea.Cmd {
+	d.profileLoadError = nil
+	if d.viewMode == "adhoc" {
+		d.adhocLoading = true
+		return tea.Batch(d.startSpinner(), d.loadAdhocQuery())
+	}
+	if profile, ok := d.dashboardProfile(d.viewMode); ok {
+		d.profileLoading[profile.ID] = true
+		return tea.Batch(d.startSpinner(), d.loadDashboardProfile(profile))
 	}
 	return nil
 }
 
-func (d *Dashboard) loadDashboardProfile(profile config.DashboardProfile) tea.Cmd {
-	return func() tea.Msg {
-		jql := config.ExpandDashboardJQLWithScope(profile.JQL, d.apiClient.JiraProjectKey, d.dashboardSprintClause())
-		issues, err := d.apiClient.SearchIssuesJQL(jql, 200)
-		return dashboardProfileLoadedMsg{id: profile.ID, issues: issues, err: err}
+func (d *Dashboard) loadMoreResults() tea.Cmd {
+	if d.viewMode == "adhoc" {
+		d.resultsLimit += 100
+		d.adhocLoading = true
+		return tea.Batch(d.startSpinner(), d.loadAdhocQuery())
+	}
+	if profile, ok := d.dashboardProfile(d.viewMode); ok && !d.profileLoading[profile.ID] {
+		d.resultsLimit += 100
+		d.profileLoading[profile.ID] = true
+		return tea.Batch(d.startSpinner(), d.loadDashboardProfile(profile))
+	}
+	return nil
+}
+
+func (d *Dashboard) openFilterModal() {
+	d.showFilterModal = true
+	if d.filterMode == "" {
+		d.filterMode = "summary"
+	}
+	switch d.filterMode {
+	case "summary":
+		d.filterInputValue = d.filterValue
+	case "status":
+		d.filterInputValue = d.statusFilter
+	case "issueType":
+		d.filterInputValue = d.issueTypeFilter
+	case "assignee":
+		d.filterInputValue = d.assigneeFilter
+	case "reporter":
+		d.filterInputValue = d.reporterFilter
+	case "labels":
+		d.filterInputValue = d.labelsFilter
 	}
 }
 
-func (d *Dashboard) Init() tea.Cmd {
-	// Cache I/O is a command so Bubble Tea can paint the shell before disk work.
-	// Created issues do not depend on sprint scope. Assigned issues wait for the
-	// active sprint lookup so their default JQL has an explicit sprint scope.
-	d.loading = true
-	d.resetIssueFetchTracking()
+func (d *Dashboard) clearFilters() {
+	d.filterValue = ""
+	d.statusFilter = ""
+	d.issueTypeFilter = ""
+	d.assigneeFilter = ""
+	d.reporterFilter = ""
+	d.labelsFilter = ""
+	d.filterMode = ""
+	d.filterInputValue = ""
+	d.refreshCombinedIssuesTable()
+}
 
-	cmds := []tea.Cmd{d.spinner.Tick, d.loadCache(), d.loadUser(), d.loadActiveSprint(), d.loadCreatedIssues()}
-	if profile, ok := d.dashboardProfile(d.viewMode); ok && profile.Resolver == "" && profile.JQL != "" {
+func (d *Dashboard) submitAdhocQuery(jql string) tea.Cmd {
+	d.adhocJQL = config.ExpandDashboardJQLWithScope(
+		strings.TrimSpace(jql),
+		d.apiClient.JiraProjectKey,
+		d.dashboardSprintClause(),
+	)
+	if d.adhocJQL == "" {
+		return nil
+	}
+	d.viewMode = "adhoc"
+	d.resultsLimit = 150
+	d.adhocLoading = true
+	d.profileLoadError = nil
+	d.jqlHistory.SetValue(d.adhocJQL)
+	d.jqlHistory.HandleEnter()
+	return tea.Batch(d.startSpinner(), d.loadAdhocQuery())
+}
+
+func dashboardViewSlug(name string) string {
+	var slug strings.Builder
+	lastHyphen := false
+	for _, r := range strings.ToLower(strings.TrimSpace(name)) {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+			slug.WriteRune(r)
+			lastHyphen = false
+		} else if !lastHyphen && slug.Len() > 0 {
+			slug.WriteByte('-')
+			lastHyphen = true
+		}
+	}
+	return strings.Trim(slug.String(), "-")
+}
+
+func (d *Dashboard) openJQLModal() tea.Cmd {
+	value := ""
+	if d.viewMode == "adhoc" {
+		value = config.ExpandDashboardJQLWithScope(d.adhocJQL, d.apiClient.JiraProjectKey, d.dashboardSprintClause())
+	}
+	d.jqlModal.Show(value)
+	d.updateJQLSuggestions()
+	if d.jqlUsersLoaded || d.jqlUsersLoading {
+		return nil
+	}
+	d.jqlUsersLoading = true
+	return func() tea.Msg {
+		members, err := d.apiClient.GetTeamMembers()
+		return dashboardJQLUsersLoadedMsg{members: members, err: err}
+	}
+}
+
+func (d *Dashboard) updateJQLSuggestions() []string {
+	suggestions := dashboardJQLCompletionsWithUsers(d.jqlModal.Value(), d.jqlUsers)
+	d.jqlModal.SetSuggestions(suggestions)
+	return suggestions
+}
+
+func (d *Dashboard) openJQLHistoryDropdown() tea.Cmd {
+	items := d.jqlHistory.GetRecentItems(100)
+	if len(items) == 0 {
+		return d.notification.Show("No recent queries", widgets.NotificationInfo)
+	}
+	queries := make([]string, 0, len(items))
+	for index := len(items) - 1; index >= 0; index-- {
+		queries = append(queries, config.ExpandDashboardJQLWithScope(
+			items[index].Query,
+			d.apiClient.JiraProjectKey,
+			d.dashboardSprintClause(),
+		))
+	}
+	d.jqlModal.SetSuggestions(nil)
+	d.jqlHistoryDropdown.Open(queries)
+	return nil
+}
+
+func (d *Dashboard) saveNamedView(name string) tea.Cmd {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return d.notification.Show("View name cannot be empty", widgets.NotificationError)
+	}
+	if d.pendingViewAction == "rename-adhoc" {
+		d.adhocViewName = name
+		d.pendingViewAction = ""
+		d.refreshCombinedIssuesTable()
+		return d.notification.Show("JQL view renamed", widgets.NotificationSuccess)
+	}
+
+	if d.pendingViewAction == "rename" {
+		originalName := ""
+		for index := range d.dashboardProfiles {
+			if d.dashboardProfiles[index].ID == d.pendingViewID {
+				originalName = d.dashboardProfiles[index].Name
+				d.dashboardProfiles[index].Name = name
+			}
+		}
+		if err := config.SaveDashboardProfiles(d.dashboardProfiles); err != nil {
+			for index := range d.dashboardProfiles {
+				if d.dashboardProfiles[index].ID == d.pendingViewID {
+					d.dashboardProfiles[index].Name = originalName
+				}
+			}
+			return d.notification.Show("Failed to save dashboard views: "+err.Error(), widgets.NotificationError)
+		}
+		d.pendingViewAction = ""
+		d.pendingViewID = ""
+		d.refreshCombinedIssuesTable()
+		return d.notification.Show("Dashboard view renamed", widgets.NotificationSuccess)
+	}
+
+	jql := strings.TrimSpace(d.pendingViewJQL)
+	if jql == "" {
+		return d.notification.Show("No JQL query to save", widgets.NotificationError)
+	}
+	id := dashboardViewSlug(name)
+	if id == "" {
+		return d.notification.Show("View name must contain a letter or number", widgets.NotificationError)
+	}
+	baseID := "saved-" + id
+	id = baseID
+	for suffix := 2; d.dashboardProfileExists(id); suffix++ {
+		id = fmt.Sprintf("%s-%d", baseID, suffix)
+	}
+	pinned := len(d.pinnedDashboardProfiles()) < 10
+	d.dashboardProfiles = append(d.dashboardProfiles, config.DashboardProfile{
+		ID: id, Name: name, JQL: jql, Enabled: true, Pinned: pinned,
+	})
+	if err := config.SaveDashboardProfiles(d.dashboardProfiles); err != nil {
+		d.dashboardProfiles = d.dashboardProfiles[:len(d.dashboardProfiles)-1]
+		return d.notification.Show("Failed to save dashboard view: "+err.Error(), widgets.NotificationError)
+	}
+	d.pendingViewAction = ""
+	d.pendingViewJQL = ""
+	return tea.Batch(d.notification.Show("Dashboard view saved", widgets.NotificationSuccess), d.selectDashboard(id))
+}
+
+func (d *Dashboard) dashboardProfileExists(id string) bool {
+	_, ok := d.dashboardProfile(id)
+	return ok
+}
+
+func (d *Dashboard) toggleCurrentViewPin() tea.Cmd {
+	if d.viewMode == "adhoc" {
+		return d.notification.Show("Save this JQL as a view before pinning it", widgets.NotificationError)
+	}
+	profile, ok := d.dashboardProfile(d.viewMode)
+	if !ok {
+		return nil
+	}
+	pinnedCount := len(d.pinnedDashboardProfiles())
+	if !profile.Pinned && pinnedCount >= 10 {
+		return d.notification.Show("Maximum of 10 pinned views reached", widgets.NotificationError)
+	}
+	for index := range d.dashboardProfiles {
+		if d.dashboardProfiles[index].ID == profile.ID {
+			d.dashboardProfiles[index].Pinned = !profile.Pinned
+		}
+	}
+	if err := config.SaveDashboardProfiles(d.dashboardProfiles); err != nil {
+		for index := range d.dashboardProfiles {
+			if d.dashboardProfiles[index].ID == profile.ID {
+				d.dashboardProfiles[index].Pinned = profile.Pinned
+			}
+		}
+		return d.notification.Show("Failed to update pinned views: "+err.Error(), widgets.NotificationError)
+	}
+	return d.notification.Show("Pinned views updated", widgets.NotificationSuccess)
+}
+
+func (d *Dashboard) requestDeleteSavedView() tea.Cmd {
+	profile, ok := d.dashboardProfile(d.viewMode)
+	if !ok {
+		return d.notification.Show("Select a saved JQL view to delete", widgets.NotificationInfo)
+	}
+	if profile.ID == "project-issues" || profile.ID == "assigned-current-sprints" || profile.ID == "created-by-me" {
+		return d.notification.Show("Default views cannot be deleted", widgets.NotificationInfo)
+	}
+	if strings.TrimSpace(profile.JQL) == "" {
+		return d.notification.Show("Only saved JQL views can be deleted", widgets.NotificationInfo)
+	}
+	d.confirmDeleteView = true
+	d.deleteViewID = profile.ID
+	return nil
+}
+
+func (d *Dashboard) deleteCurrentSavedView() tea.Cmd {
+	d.confirmDeleteView = false
+	id := d.deleteViewID
+	d.deleteViewID = ""
+	oldProfiles := append([]config.DashboardProfile(nil), d.dashboardProfiles...)
+	profiles := make([]config.DashboardProfile, 0, len(oldProfiles)-1)
+	for _, profile := range oldProfiles {
+		if profile.ID != id {
+			profiles = append(profiles, profile)
+		}
+	}
+	if len(profiles) == len(oldProfiles) {
+		return d.notification.Show("Saved view no longer exists", widgets.NotificationError)
+	}
+	d.dashboardProfiles = profiles
+	if err := config.SaveDashboardProfiles(profiles); err != nil {
+		d.dashboardProfiles = oldProfiles
+		return d.notification.Show("Failed to delete saved view: "+err.Error(), widgets.NotificationError)
+	}
+	delete(d.profileIssues, id)
+	delete(d.profileLoading, id)
+	if d.viewMode == id {
+		fallback := ""
+		for _, profile := range d.enabledDashboardProfiles() {
+			if profile.ID == "project-issues" {
+				fallback = profile.ID
+				break
+			}
+		}
+		if fallback == "" {
+			profiles := d.enabledDashboardProfiles()
+			if len(profiles) == 0 {
+				d.viewMode = ""
+				d.refreshCombinedIssuesTable()
+				return d.notification.Show("Saved view deleted", widgets.NotificationSuccess)
+			}
+			fallback = profiles[0].ID
+		}
+		return tea.Batch(d.notification.Show("Saved view deleted", widgets.NotificationSuccess), d.selectDashboard(fallback))
+	}
+	return d.notification.Show("Saved view deleted", widgets.NotificationSuccess)
+}
+
+func (d *Dashboard) renameCurrentView() tea.Cmd {
+	if d.viewMode == "adhoc" {
+		d.pendingViewAction = "rename-adhoc"
+		d.viewNameModal.SetTitle("Rename JQL View")
+		d.viewNameModal.Show(d.adhocViewName)
+		return nil
+	}
+	profile, ok := d.dashboardProfile(d.viewMode)
+	if !ok {
+		return nil
+	}
+	d.pendingViewAction = "rename"
+	d.pendingViewID = profile.ID
+	d.viewNameModal.SetTitle("Rename View")
+	d.viewNameModal.Show(profile.Name)
+	return nil
+}
+
+func (d *Dashboard) Init() tea.Cmd {
+	cmds := []tea.Cmd{d.loadCache(), d.loadUser()}
+	for _, profile := range d.enabledDashboardProfiles() {
 		d.profileLoading[profile.ID] = true
 		cmds = append(cmds, d.loadDashboardProfile(profile))
+	}
+	if d.hasPendingQueries() {
+		cmds = append(cmds, d.startSpinner())
 	}
 	return tea.Batch(cmds...)
 }
 
-// Bump when on-disk shape or categorize semantics change so we never rehydrate stale rows.
-const dashboardCacheSchemaVersion = 10
+// Bump when the cached dashboard shape changes.
+const dashboardCacheSchemaVersion = 12
 
-// dashboardCache is the structure we save to/load from disk
+// dashboardCache holds the last successful results for each saved query.
 type dashboardCache struct {
-	SchemaVersion int         `json:"schema_version,omitempty"`
-	User          *api.User   `json:"user"`
-	ActiveSprint  *api.Sprint `json:"active_sprint,omitempty"`
-	Issues        []api.Issue `json:"issues"`
-	// AssignedSprintSplit + AssignedSprint preserve all current-sprint rows when sprint_name is empty
-	// in API payloads (unmapped custom field), including teammates for compact workload stats.
-	AssignedSprintSplit bool        `json:"assigned_sprint_split,omitempty"`
-	AssignedSprint      []api.Issue `json:"assigned_sprint,omitempty"`
+	SchemaVersion int                               `json:"schema_version,omitempty"`
+	JiraBaseURL   string                            `json:"jira_base_url"`
+	ProjectKey    string                            `json:"project_key"`
+	User          *api.User                         `json:"user"`
+	Profiles      map[string]cachedDashboardProfile `json:"profiles,omitempty"`
 }
 
 // loadCache reads cached data off the Bubble Tea update loop so the shell can paint first.
@@ -346,37 +774,55 @@ func (d *Dashboard) applyCache(cache dashboardCache) {
 		_ = api.ClearCache("dashboard")
 		return
 	}
-
-	d.currentUser = cache.User
-	d.activeSprint = cache.ActiveSprint
-	d.myIssues = cache.Issues
-	if cache.AssignedSprintSplit {
-		d.assignedSprintJQL = cache.AssignedSprint
-		d.sprintAssignTrustsJQL = true
-	} else {
-		d.assignedSprintJQL = nil
-		d.sprintAssignTrustsJQL = false
+	if cache.JiraBaseURL != d.apiClient.JiraBaseURL || cache.ProjectKey != d.apiClient.JiraProjectKey {
+		return
 	}
-	d.categorizeIssues()
-	d.dataLoaded = true
+
+	if d.currentUser == nil {
+		d.currentUser = cache.User
+	}
+	for id, cached := range cache.Profiles {
+		if d.profileFresh[id] {
+			continue
+		}
+		profile, ok := d.dashboardProfile(id)
+		if !ok || !profile.Enabled || d.dashboardProfileJQL(profile) != cached.JQL {
+			continue
+		}
+		d.profileIssues[id] = append([]api.Issue(nil), cached.Issues...)
+		d.dataLoaded = true
+	}
+	d.refreshCombinedIssuesTable()
 }
 
-// saveToCache saves current data to disk cache for next startup
-func (d *Dashboard) saveToCache() {
+// saveToCache persists a snapshot outside the update loop for the next startup.
+func (d *Dashboard) saveToCache() tea.Cmd {
 	cache := dashboardCache{
 		SchemaVersion: dashboardCacheSchemaVersion,
+		JiraBaseURL:   d.apiClient.JiraBaseURL,
+		ProjectKey:    d.apiClient.JiraProjectKey,
 		User:          d.currentUser,
-		ActiveSprint:  d.activeSprint,
-		Issues:        d.myIssues,
+		Profiles:      make(map[string]cachedDashboardProfile),
 	}
-	if d.sprintAssignTrustsJQL {
-		cache.AssignedSprintSplit = true
-		cache.AssignedSprint = append([]api.Issue(nil), d.assignedSprintJQL...)
+	for id, issues := range d.profileIssues {
+		profile, ok := d.dashboardProfile(id)
+		if !ok || len(issues) == 0 {
+			continue
+		}
+		cache.Profiles[id] = cachedDashboardProfile{
+			JQL:    d.dashboardProfileJQL(profile),
+			Issues: append([]api.Issue(nil), issues...),
+		}
 	}
-
-	// Save asynchronously - we don't care if it fails
-	// (it's just a performance optimization, not critical)
-	_ = api.SaveCache("dashboard", cache)
+	revision := d.cacheSaveRevision.Add(1)
+	return func() tea.Msg {
+		d.cacheSaveMu.Lock()
+		defer d.cacheSaveMu.Unlock()
+		if revision != d.cacheSaveRevision.Load() {
+			return dashboardCacheSavedMsg{}
+		}
+		return dashboardCacheSavedMsg{err: api.SaveCache("dashboard", cache)}
+	}
 }
 
 func (d *Dashboard) loadUser() tea.Cmd {
@@ -386,135 +832,85 @@ func (d *Dashboard) loadUser() tea.Cmd {
 	}
 }
 
-// loadIssuesParallel fires both JQL queries in parallel via tea.Batch.
-// Results arrive as assignedIssuesLoadedMsg and createdIssuesLoadedMsg.
-// maybeMergeIssues runs categorize once both have arrived.
-func (d *Dashboard) loadIssuesParallel() tea.Cmd {
-	d.resetIssueFetchTracking()
-	return tea.Batch(
-		d.loadAssignedIssues(true),
-		d.loadCreatedIssues(),
-	)
-}
-
-func (d *Dashboard) resetIssueFetchTracking() {
-	d.createdFetchDone = false
-	d.assignedFetchDone = false
-	d.partialAssigned = nil
-	d.partialCreated = nil
-}
-
-func (d *Dashboard) maybeMergeIssues() {
-	if !d.createdFetchDone || !d.assignedFetchDone {
-		return
-	}
-	d.mergeIssues()
-}
-
-func (d *Dashboard) loadAssignedIssues(resolveScope bool) tea.Cmd {
-	return func() tea.Msg {
-		var primary *api.Sprint
-		var sprintIDs []string
-		var scopeErr error
-
-		if len(d.sprintScopeIDs) > 0 {
-			sprintIDs = append([]string(nil), d.sprintScopeIDs...)
-			primary = d.activeSprint
-		} else if resolveScope || d.activeSprint == nil {
-			primary, sprintIDs, scopeErr = sprintscope.ResolveCurrentScope(d.apiClient)
-		} else {
-			primary = d.activeSprint
-			if primary != nil {
-				sprintIDs = []string{primary.ID}
-			}
-		}
-
-		jql := ""
-		if profile, ok := d.dashboardProfile("assigned"); ok && profile.JQL != "" {
-			jql = config.ExpandDashboardJQLWithScope(profile.JQL, d.apiClient.JiraProjectKey, d.dashboardSprintClause())
-		} else {
-			jql = fmt.Sprintf(
-				"assignee = currentUser() AND %s AND %s ORDER BY updated DESC",
-				sprintscope.SprintInClause(sprintIDs),
-				api.ExcludeSubtasksJQLClause,
-			)
-		}
-		issues, err := d.apiClient.SearchIssuesJQL(jql, 200)
-		if scopeErr != nil && err == nil {
-			err = scopeErr
-		}
-		return assignedIssuesLoadedMsg{issues: issues, sprint: primary, err: err}
-	}
-}
-
-func (d *Dashboard) loadCreatedIssues() tea.Cmd {
-	return func() tea.Msg {
-		jql := ""
-		if profile, ok := d.dashboardProfile("created"); ok && profile.JQL != "" {
-			jql = config.ExpandDashboardJQLWithScope(profile.JQL, d.apiClient.JiraProjectKey, d.dashboardSprintClause())
-		} else {
-			clauses := []string{"reporter = currentUser()"}
-			if days := config.CreatedIssueLookbackDays(); days > 0 {
-				clauses = append(clauses, fmt.Sprintf("created >= -%dd", days))
-			}
-			clauses = append(clauses, api.ExcludeSubtasksJQLClause)
-			jql = strings.Join(clauses, " AND ") + " ORDER BY updated DESC"
-		}
-		issues, err := d.apiClient.SearchIssuesJQL(jql, 200)
-		return createdIssuesLoadedMsg{issues: issues, err: err}
-	}
-}
-
-// mergeIssues combines the partial result sets once both JQL queries have finished.
-func (d *Dashboard) mergeIssues() {
-	seen := make(map[string]bool)
-	allIssues := make([]api.Issue, 0, len(d.partialAssigned)+len(d.partialCreated))
-
-	for _, issue := range d.partialAssigned {
-		if !seen[issue.Key] {
-			allIssues = append(allIssues, issue)
-			seen[issue.Key] = true
-		}
-	}
-	for _, issue := range d.partialCreated {
-		if !seen[issue.Key] {
-			allIssues = append(allIssues, issue)
-			seen[issue.Key] = true
-		}
-	}
-
-	d.myIssues = allIssues
-	d.assignedSprintJQL = append([]api.Issue(nil), d.partialAssigned...)
-	d.sprintAssignTrustsJQL = true
-	d.loading = false
-	d.dataLoaded = true
-	d.categorizeIssues()
-	d.saveToCache()
-}
-
-func (d *Dashboard) loadActiveSprint() tea.Cmd {
-	return func() tea.Msg {
-		primary, _, err := sprintscope.ResolveCurrentScope(d.apiClient)
-		return activeSprintLoadedMsg{sprint: primary, err: err}
-	}
-}
-
 func (d *Dashboard) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case dashboardCacheLoadedMsg:
-		if msg.err == nil && !d.dataLoaded {
+		if msg.err == nil {
 			d.applyCache(msg.cache)
 		}
 		return d, nil
 
+	case dashboardCacheSavedMsg:
+		return d, nil
+
 	case dashboardProfileLoadedMsg:
+		if msg.generation != d.profileGeneration[msg.id] {
+			return d, nil
+		}
 		d.profileLoading[msg.id] = false
-		d.profileLoadError = msg.err
+		if msg.id == d.viewMode {
+			d.profileLoadError = msg.err
+		}
 		if msg.err == nil {
 			d.profileIssues[msg.id] = append([]api.Issue(nil), msg.issues...)
+			d.profileFresh[msg.id] = true
+			d.dataLoaded = true
+			d.refreshCombinedIssuesTable()
+		}
+		if !d.hasPendingQueries() {
+			return d, d.saveToCache()
+		}
+		return d, nil
+
+	case dashboardAdhocLoadedMsg:
+		if msg.generation != d.adhocGeneration {
+			return d, nil
+		}
+		d.adhocLoading = false
+		if d.viewMode == "adhoc" {
+			d.profileLoadError = msg.err
+		}
+		if msg.err == nil {
+			d.profileIssues["adhoc"] = append([]api.Issue(nil), msg.issues...)
+			d.dataLoaded = true
 			d.refreshCombinedIssuesTable()
 		}
 		return d, nil
+
+	case messages.IssueSearchedMsg:
+		d.searchModal.SetLoading(false)
+		if msg.Err != nil {
+			return d, d.notification.Show("Search failed: "+msg.Err.Error(), widgets.NotificationError)
+		}
+		if msg.Issue != nil {
+			d.searchModal.Hide()
+			d.clearFilters()
+			d.adhocJQL = "key = " + msg.Issue.Key
+			d.viewMode = "adhoc"
+			d.profileIssues["adhoc"] = []api.Issue{*msg.Issue}
+			d.refreshCombinedIssuesTable()
+		}
+		return d, nil
+
+	case dashboardJQLUsersLoadedMsg:
+		d.jqlUsersLoading = false
+		if msg.err != nil {
+			return d, d.notification.Show("Could not load JQL user suggestions: "+msg.err.Error(), widgets.NotificationError)
+		}
+		d.jqlUsersLoaded = true
+		d.jqlUsers = msg.members
+		if d.jqlModal.IsVisible() {
+			d.updateJQLSuggestions()
+		}
+		return d, nil
+
+	case dashboardJQLSubmittedMsg:
+		d.jqlModal.Hide()
+		return d, d.submitAdhocQuery(msg.jql)
+
+	case dashboardQueryNameSubmittedMsg:
+		d.viewNameModal.Hide()
+		return d, d.saveNamedView(msg.name)
 
 	case dashboardSprintScopeLoadedMsg:
 		if msg.err != nil {
@@ -543,8 +939,11 @@ func (d *Dashboard) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		d.height = msg.Height
 		// Update bubble-table size
 		d.issuesTable.SetWidth(msg.Width)
-		d.dashboardSelector.SetWidth(msg.Width)
+		d.dashboardSelector.SetWidth(dashboardSelectorWidth(msg.Width))
 		d.sprintScopeModal.SetWidth(msg.Width)
+		d.jqlModal.SetScreenSize(msg.Width, msg.Height)
+		d.searchModal.SetScreenSize(msg.Width, msg.Height)
+		d.viewNameModal.SetScreenSize(msg.Width, msg.Height)
 		maxRows := d.getMaxVisibleRows()
 		d.issuesTable.SetPageSize(maxRows)
 		// Update issue detail size if showing
@@ -562,6 +961,37 @@ func (d *Dashboard) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if d.sprintScopeModal.IsVisible() {
 			return d, d.sprintScopeModal.Update(msg)
+		}
+		if d.jqlHistoryDropdown.IsOpen() {
+			query, selected, cmd := d.jqlHistoryDropdown.Update(msg)
+			if selected {
+				d.jqlModal.SetValue(query)
+				d.updateJQLSuggestions()
+			} else if !d.jqlHistoryDropdown.IsOpen() {
+				d.updateJQLSuggestions()
+			}
+			return d, cmd
+		}
+		if d.searchModal.IsVisible() {
+			return d, d.searchModal.Update(msg)
+		}
+		if d.jqlModal.IsVisible() {
+			switch msg.String() {
+			case "ctrl+up":
+				return d, d.openJQLHistoryDropdown()
+			case "tab":
+				if suggestions := d.updateJQLSuggestions(); len(suggestions) > 0 {
+					d.jqlModal.SetValue(completeDashboardJQL(d.jqlModal.Value(), suggestions[0]))
+					d.updateJQLSuggestions()
+					return d, nil
+				}
+			}
+			cmd := d.jqlModal.Update(msg)
+			d.updateJQLSuggestions()
+			return d, cmd
+		}
+		if d.viewNameModal.IsVisible() {
+			return d, d.viewNameModal.Update(msg)
 		}
 
 		// Handle filter modal input (highest priority when open)
@@ -597,7 +1027,85 @@ func (d *Dashboard) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return d, cmd
 		}
 
+		if d.confirmDeleteView {
+			switch msg.String() {
+			case "y", "enter":
+				return d, d.deleteCurrentSavedView()
+			case "n", "esc":
+				d.confirmDeleteView = false
+				d.deleteViewID = ""
+			}
+			return d, nil
+		}
+
 		bindings := keybindings.Current()
+		if keybindings.Is(msg.String(), bindings.DeleteView) {
+			return d, d.requestDeleteSavedView()
+		}
+		if keybindings.Is(msg.String(), bindings.ChooseSprintScope) {
+			d.sprintScopeModal.ShowLoading("")
+			return d, d.loadDashboardSprintScope()
+		}
+		if keybindings.Is(msg.String(), bindings.SearchViews) {
+			return d, d.openDashboardSelector()
+		}
+		if keybindings.Is(msg.String(), bindings.SearchIssue) {
+			d.searchModal.Show("")
+			return d, nil
+		}
+		if keybindings.Is(msg.String(), bindings.JQL) {
+			return d, d.openJQLModal()
+		}
+		if keybindings.Is(msg.String(), bindings.NextView) {
+			return d, d.cycleDashboard()
+		}
+		if keybindings.Is(msg.String(), bindings.ToggleTab) {
+			return d, d.cycleDashboard()
+		}
+		if msg.String() == "shift+tab" {
+			return d, d.cycleDashboardBy(-1)
+		}
+		if keybindings.Is(msg.String(), bindings.ReverseSort) {
+			d.issuesTable.ToggleSort(d.sortColumn)
+			return d, nil
+		}
+		if keybindings.Is(msg.String(), bindings.Refresh) {
+			return d, d.reloadCurrentView()
+		}
+		if keybindings.Is(msg.String(), bindings.LoadMore) {
+			return d, d.loadMoreResults()
+		}
+		if keybindings.Is(msg.String(), bindings.Filter) {
+			d.openFilterModal()
+			return d, nil
+		}
+		if keybindings.Is(msg.String(), bindings.ClearFilters) {
+			d.clearFilters()
+			return d, nil
+		}
+		if keybindings.Is(msg.String(), bindings.SaveView) {
+			if d.viewMode == "adhoc" {
+				d.pendingViewJQL = d.adhocJQL
+				d.pendingViewAction = "save"
+				d.viewNameModal.SetTitle("Save JQL as View")
+				d.viewNameModal.Show("")
+				return d, nil
+			}
+			// On a saved view: show its JQL query in the JQL modal
+			if profile, ok := d.dashboardProfile(d.viewMode); ok {
+				jql := d.dashboardProfileJQL(profile)
+				d.jqlModal.SetValue(jql)
+				d.updateJQLSuggestions()
+				d.jqlModal.Show(jql)
+				return d, nil
+			}
+		}
+		if keybindings.Is(msg.String(), bindings.RenameView) {
+			return d, d.renameCurrentView()
+		}
+		if keybindings.Is(msg.String(), bindings.TogglePin) {
+			return d, d.toggleCurrentViewPin()
+		}
 		if issue := d.issuesTable.GetSelectedIssue(); issue != nil {
 			switch {
 			case keybindings.Is(msg.String(), bindings.CopyKey):
@@ -611,11 +1119,6 @@ func (d *Dashboard) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 		}
 		switch msg.String() {
-		case "P":
-			d.sprintScopeModal.ShowLoading("")
-			return d, d.loadDashboardSprintScope()
-		case "T":
-			return d, d.openDashboardSelector()
 		case "up", "k", "down", "j", "g", "pgup", "pgdown":
 			// Forward standard navigation keys to unified issues table
 			d.issuesTable.Update(msg)
@@ -691,7 +1194,6 @@ func (d *Dashboard) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case "S":
 			// Cycle through sort columns (matches visual column order left-to-right)
 			sortColumns := []widgets.ColumnType{
-				widgets.ColSection,
 				widgets.ColKey,
 				widgets.ColSummary,
 				widgets.ColStatus,
@@ -716,11 +1218,6 @@ func (d *Dashboard) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			d.sortColumn = nextCol
 			return d, nil
 
-		case "R":
-			// Reverse/toggle sort direction on current column
-			d.issuesTable.ToggleSort(d.sortColumn)
-			return d, nil
-
 		case "m":
 			// Open status change modal for current issue
 			issue := d.issuesTable.GetSelectedIssue()
@@ -728,29 +1225,6 @@ func (d *Dashboard) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				d.transitionModal.SetWidth(d.width)
 				return d, d.transitionModal.Show(issue.Key)
 			}
-		case "r":
-			// Explicit reload — keep existing data visible while spinner runs.
-			// Skip re-fetching the user (we have it); fire all three JQL queries in parallel.
-			d.loading = true
-			return d, tea.Batch(d.spinner.Tick, d.loadIssuesParallel())
-		case "t":
-			return d, d.cycleDashboard()
-		case "/":
-			// Open filter modal
-			d.showFilterModal = true
-			if d.filterMode == "" {
-				d.filterMode = "summary"
-			}
-			// Pre-populate input with active value for current mode
-			switch d.filterMode {
-			case "summary":
-				d.filterInputValue = d.filterValue
-			case "status":
-				d.filterInputValue = d.statusFilter
-			case "issueType":
-				d.filterInputValue = d.issueTypeFilter
-			}
-			return d, nil
 		case "F":
 			issue := d.issuesTable.GetSelectedIssue()
 			if issue != nil {
@@ -763,15 +1237,6 @@ func (d *Dashboard) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					}
 				}
 			}
-			return d, nil
-		case "x":
-			// Clear all filters
-			d.filterValue = ""
-			d.statusFilter = ""
-			d.issueTypeFilter = ""
-			d.filterMode = ""
-			d.filterInputValue = ""
-			d.refreshCombinedIssuesTable()
 			return d, nil
 		case "a":
 			// Assign issue - show autocomplete
@@ -805,49 +1270,16 @@ func (d *Dashboard) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		} else {
 			d.currentUser = msg.user
 		}
-		// Created-by-me rows need currentUser; assigned rows already came from JQL.
-		if d.createdFetchDone && d.assignedFetchDone && len(d.myIssues) > 0 {
-			d.categorizeIssues()
-		}
-
-	case assignedIssuesLoadedMsg:
-		d.partialAssigned = msg.issues
-		if msg.sprint != nil {
-			d.activeSprint = msg.sprint
-		}
-		if msg.err != nil {
-			d.err = msg.err
-		}
-		d.assignedFetchDone = true
-		d.maybeMergeIssues()
-
-	case createdIssuesLoadedMsg:
-		d.partialCreated = msg.issues
-		if msg.err != nil {
-			d.err = msg.err
-		}
-		d.createdFetchDone = true
-		d.maybeMergeIssues()
-
-	case activeSprintLoadedMsg:
-		if msg.err != nil {
-			// Non-critical error - just log it, don't show error to user
-			// (dashboard still works without sprint info)
-		} else {
-			d.activeSprint = msg.sprint
-			if d.dataLoaded {
-				d.saveToCache()
-			}
-		}
-		// Always load assigned issues after sprint scope is known. Do not start this from
-		// Init/cache — stale sprint IDs in cache caused empty assigned rows until manual refresh.
-		resolveScope := msg.err != nil || d.activeSprint == nil
-		return d, d.loadAssignedIssues(resolveScope)
 
 	case messages.ScheduledRefreshMsg:
-		// Scheduled refresh at the configured weekday refresh time - reload all data
-		d.loading = true
-		return d, tea.Batch(d.spinner.Tick, d.loadIssuesParallel())
+		if d.viewMode == "adhoc" {
+			d.adhocLoading = true
+			return d, tea.Batch(d.startSpinner(), d.loadAdhocQuery())
+		}
+		if profile, ok := d.dashboardProfile(d.viewMode); ok {
+			d.profileLoading[profile.ID] = true
+			return d, tea.Batch(d.startSpinner(), d.loadDashboardProfile(profile))
+		}
 
 	// Widget command messages - delegate to API then update widget
 	case widgets.LoadSubtasksCmd:
@@ -933,11 +1365,9 @@ func (d *Dashboard) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 
 	case messages.IssueUpdatedMsg:
-		// An issue was edited in the issue detail view — update it in all local
-		// lists so the table reflects the change without a full reload.
 		if msg.Issue != nil {
 			d.updateIssueInLocalLists(msg.Issue)
-			d.categorizeIssues()
+			d.refreshCombinedIssuesTable()
 		}
 
 	case messages.IssueAssignedMsg:
@@ -947,9 +1377,8 @@ func (d *Dashboard) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if msg.Issue != nil {
 			d.updateIssueInLocalLists(msg.Issue)
-			d.categorizeIssues()
-			d.saveToCache()
-			return d, d.notification.Show("Issue assigned successfully", widgets.NotificationSuccess)
+			d.refreshCombinedIssuesTable()
+			return d, tea.Batch(d.saveToCache(), d.notification.Show("Issue assigned successfully", widgets.NotificationSuccess))
 		}
 		return d, nil
 
@@ -959,12 +1388,12 @@ func (d *Dashboard) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if msg.Issue != nil {
 			d.updateIssueInLocalLists(msg.Issue)
-			d.categorizeIssues()
-			d.saveToCache()
+			d.refreshCombinedIssuesTable()
+			cacheCmd := d.saveToCache()
 			if msg.Issue.Flagged {
-				return d, d.notification.Show("Issue flagged", widgets.NotificationSuccess)
+				return d, tea.Batch(cacheCmd, d.notification.Show("Issue flagged", widgets.NotificationSuccess))
 			}
-			return d, d.notification.Show("Issue unflagged", widgets.NotificationSuccess)
+			return d, tea.Batch(cacheCmd, d.notification.Show("Issue unflagged", widgets.NotificationSuccess))
 		}
 
 	case messages.IssueTransitionedMsg:
@@ -986,19 +1415,8 @@ func (d *Dashboard) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if d.subtasksModal.IsVisible() {
 				d.subtasksModal.UpdateSubtask(msg.Issue)
 			} else {
-				for idx, issue := range d.myIssues {
-					if issue.Key == msg.Issue.Key {
-						d.myIssues[idx] = *msg.Issue
-						break
-					}
-				}
-				for idx, issue := range d.assignedSprintJQL {
-					if issue.Key == msg.Issue.Key {
-						d.assignedSprintJQL[idx] = *msg.Issue
-						break
-					}
-				}
-				d.categorizeIssues()
+				d.updateIssueInLocalLists(msg.Issue)
+				d.refreshCombinedIssuesTable()
 			}
 			return d, d.notification.Show("Issue status updated", widgets.NotificationSuccess)
 		}
@@ -1007,7 +1425,7 @@ func (d *Dashboard) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		cmd := HandleIssueResolved(d.resolveDefectModal, d.notification, msg, "Failed to transition issue")
 		if msg.Err == nil && msg.Issue != nil {
 			d.updateIssueInLocalLists(msg.Issue)
-			d.categorizeIssues()
+			d.refreshCombinedIssuesTable()
 		}
 		return d, cmd
 
@@ -1017,20 +1435,10 @@ func (d *Dashboard) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return d, d.notification.Show("Clone failed: "+msg.Err.Error(), widgets.NotificationError)
 		}
 		if msg.Issue != nil {
-			d.myIssues = append(d.myIssues, *msg.Issue)
-			// Keep JQL-assigned slice in sync when we can tell the clone is sprint-scoped work.
-			if d.sprintAssignTrustsJQL && msg.Issue.Assignee != nil && d.currentUser != nil &&
-				msg.Issue.IssueType.ShowInIssueTable() {
-				isMine := msg.Issue.Assignee.Name == d.currentUser.Name ||
-					msg.Issue.Assignee.Email == d.currentUser.Email ||
-					msg.Issue.Assignee.Key == d.currentUser.Key
-				if isMine && (msg.Issue.SprintID != "" || msg.Issue.SprintName != "") {
-					d.assignedSprintJQL = append(d.assignedSprintJQL, *msg.Issue)
-				}
-			}
-			d.categorizeIssues()
-
-			return d, d.notification.Show(fmt.Sprintf("Issue cloned: %s", msg.Issue.Key), widgets.NotificationSuccess)
+			return d, tea.Batch(
+				d.notification.Show(fmt.Sprintf("Issue cloned: %s", msg.Issue.Key), widgets.NotificationSuccess),
+				d.reloadCurrentView(),
+			)
 		}
 
 	case widgets.NotificationMsg:
@@ -1068,7 +1476,13 @@ func (d *Dashboard) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 		}
 
-		// Update spinner
+		if _, isTick := msg.(spinner.TickMsg); !isTick {
+			return d, nil
+		}
+		if !d.hasPendingQueries() {
+			d.spinnerRunning = false
+			return d, nil
+		}
 		var cmd tea.Cmd
 		d.spinner, cmd = d.spinner.Update(msg)
 		return d, cmd
@@ -1078,8 +1492,8 @@ func (d *Dashboard) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func (d *Dashboard) getMaxVisibleRows() int {
-	// Top row (stats + banner), welcome line, table header, and borders.
-	totalOverhead := 16
+	// Reserve space for the ASCII banner, tabs, table chrome, and footer hints.
+	totalOverhead := 17
 	availableHeight := d.height - totalOverhead
 
 	if availableHeight < 5 {
@@ -1087,71 +1501,6 @@ func (d *Dashboard) getMaxVisibleRows() int {
 	}
 
 	return availableHeight
-}
-
-func (d *Dashboard) categorizeIssues() {
-	d.sprintIssues = []api.Issue{}
-	d.createdByMe = []api.Issue{}
-
-	// Use maps to track seen issues and prevent duplicates
-	seenSprint := make(map[string]bool)
-	seenCreated := make(map[string]bool)
-
-	addSprintAssigned := func(issue api.Issue, trustJQLAssignee bool) {
-		if seenSprint[issue.Key] {
-			return
-		}
-		if !issue.IssueType.ShowInIssueTable() {
-			return
-		}
-		if d.currentUser == nil || issue.Assignee == nil {
-			return
-		}
-		isMyIssue := issue.Assignee.Name == d.currentUser.Name ||
-			issue.Assignee.Email == d.currentUser.Email ||
-			issue.Assignee.Key == d.currentUser.Key ||
-			(issue.Assignee.DisplayName != "" && issue.Assignee.DisplayName == d.currentUser.DisplayName)
-		if !isMyIssue {
-			return
-		}
-		d.sprintIssues = append(d.sprintIssues, issue)
-		seenSprint[issue.Key] = true
-	}
-
-	// Assigned sprint list: prefer the dedicated JQL result (correct even when sprint_name is empty).
-	if d.sprintAssignTrustsJQL {
-		for _, issue := range d.assignedSprintJQL {
-			addSprintAssigned(issue, true)
-		}
-	} else {
-		// Older cache / pre-split: only rows with parsed sprint metadata.
-		for _, issue := range d.myIssues {
-			if issue.SprintName == "" || !issue.IssueType.ShowInIssueTable() {
-				continue
-			}
-			addSprintAssigned(issue, false)
-		}
-	}
-
-	for _, issue := range d.myIssues {
-		// The Created profile's JQL controls its time window and other filters.
-		if d.currentUser != nil && issue.IssueType.ShowInIssueTable() {
-			isMyReport := issue.Reporter.Name == d.currentUser.Name ||
-				issue.Reporter.Email == d.currentUser.Email ||
-				issue.Reporter.Key == d.currentUser.Key
-
-			if isMyReport {
-				// Don't add if it's already in sprint issues (avoid duplicates between views)
-				if !seenSprint[issue.Key] && !seenCreated[issue.Key] {
-					d.createdByMe = append(d.createdByMe, issue)
-					seenCreated[issue.Key] = true
-				}
-			}
-		}
-	}
-
-	// Refresh the combined issues table
-	d.refreshCombinedIssuesTable()
 }
 
 func (d *Dashboard) widgetEnv() IssueWidgetEnv {
@@ -1171,18 +1520,6 @@ func (d *Dashboard) updateIssueInLocalLists(updated *api.Issue) {
 		return
 	}
 	key := updated.Key
-	for idx, issue := range d.myIssues {
-		if issue.Key == key {
-			d.myIssues[idx] = *updated
-			break
-		}
-	}
-	for idx, issue := range d.assignedSprintJQL {
-		if issue.Key == key {
-			d.assignedSprintJQL[idx] = *updated
-			break
-		}
-	}
 	for id, issues := range d.profileIssues {
 		for idx, issue := range issues {
 			if issue.Key == key {
@@ -1193,38 +1530,82 @@ func (d *Dashboard) updateIssueInLocalLists(updated *api.Issue) {
 	}
 }
 
-// refreshCombinedIssuesTable rebuilds and displays the issues table
-// Based on viewMode, shows either assigned or created issues
-// This is called when data is loaded, when an issue is updated, or when view mode toggles
+// refreshCombinedIssuesTable rebuilds the shared table from the active JQL result.
+func (d *Dashboard) visibleQueryIssues() []api.Issue {
+	issues := d.profileIssues[d.viewMode]
+	visible := make([]api.Issue, 0, len(issues))
+	for _, issue := range issues {
+		if d.issueMatchesFilters(issue) {
+			visible = append(visible, issue)
+		}
+	}
+	return visible
+}
+
 func (d *Dashboard) refreshCombinedIssuesTable() {
-	profile, _ := d.dashboardProfile(d.viewMode)
-	sectionLabel := profile.Name
-	if sectionLabel == "" {
-		sectionLabel = d.viewMode
-	}
-
-	var issues []api.Issue
-	switch profile.Resolver {
-	case "assigned_sprint":
-		issues = d.sprintIssues
-	case "created":
-		issues = d.createdByMe
-	default:
-		issues = d.profileIssues[d.viewMode]
-	}
-
+	issues := d.visibleQueryIssues()
 	combinedIssues := make([]widgets.DashboardIssue, 0, len(issues))
 	for _, issue := range issues {
-		if !d.issueMatchesFilters(issue) {
-			continue
-		}
-		combinedIssues = append(combinedIssues, widgets.DashboardIssue{Issue: issue, Section: sectionLabel})
+		combinedIssues = append(combinedIssues, widgets.DashboardIssue{Issue: issue})
 	}
 
 	// Update the shared issue table for the selected dashboard profile.
-	d.issuesTable.SetSectionLabel(sectionLabel)
 	d.issuesTable.SetIssues(combinedIssues)
 	d.issuesTable.SetActive(true)
+}
+
+func dashboardTabProfiles(profiles []config.DashboardProfile) []config.DashboardProfile {
+	tabs := make([]config.DashboardProfile, 0, len(profiles))
+	for _, profile := range profiles {
+		if profile.Enabled {
+			tabs = append(tabs, profile)
+		}
+	}
+	return tabs
+}
+
+func renderDashboardTabs(profiles []config.DashboardProfile, viewMode, adhocName string, width int) string {
+	return renderDashboardTabsWithSpinner(profiles, viewMode, adhocName, width, "")
+}
+
+func renderDashboardTabsWithSpinner(profiles []config.DashboardProfile, viewMode, adhocName string, width int, spinnerFrame string) string {
+	type tab struct {
+		label string
+		style lipgloss.Style
+	}
+
+	tabs := make([]tab, 0, len(profiles)+1)
+	for _, profile := range profiles {
+		style := styles.InactiveTab
+		label := profile.Name
+		if profile.ID == viewMode {
+			style = styles.ActiveTab
+			if spinnerFrame != "" {
+				label = spinnerFrame + " " + label
+			}
+		}
+		tabs = append(tabs, tab{label: label, style: style})
+	}
+	if viewMode == "adhoc" {
+		if adhocName == "" {
+			adhocName = "Ad hoc JQL"
+		}
+		tabs = append(tabs, tab{label: adhocName, style: styles.AdhocTab})
+	}
+	if len(tabs) == 0 || width <= 0 {
+		return ""
+	}
+
+	labelWidth := (width - 3*len(tabs)) / len(tabs)
+	if labelWidth < 1 {
+		labelWidth = 1
+	}
+	rendered := make([]string, 0, len(tabs))
+	for _, item := range tabs {
+		label := ansi.Truncate(item.label, labelWidth, "…")
+		rendered = append(rendered, item.style.Render(label))
+	}
+	return ansi.Truncate(lipgloss.JoinHorizontal(lipgloss.Top, rendered...), width, "")
 }
 
 func (d *Dashboard) View() string {
@@ -1248,23 +1629,31 @@ func (d *Dashboard) View() string {
 		content += styles.Error.Render(fmt.Sprintf("Dashboard query error: %v", d.profileLoadError)) + "\n"
 	}
 
-	stats := d.renderStats()
 	banner := widgets.RenderJiraTuiBanner(d.width)
-	if d.width >= 100 {
-		statsWidth := lipgloss.Width(stats)
-		bannerWidth := d.width - statsWidth - 4
-		if bannerWidth < 1 {
-			bannerWidth = 1
+	if banner != "" {
+		bannerHeight := lipgloss.Height(banner)
+		welcome := strings.TrimSpace(d.currentUserName())
+		if welcome != "" {
+			welcome = "Welcome, " + welcome
+			bannerWidth := lipgloss.Width(banner)
+			rightWidth := d.width - bannerWidth
+			if rightWidth > 0 {
+				welcome = ansi.Truncate(welcome, rightWidth, "…")
+				right := lipgloss.NewStyle().Width(rightWidth).Align(lipgloss.Right, lipgloss.Top).Foreground(styles.ColorMauve).
+					Render(welcome + strings.Repeat("\n", bannerHeight-1))
+				banner = lipgloss.JoinHorizontal(lipgloss.Top, banner, right)
+			}
 		}
-		bannerRight := lipgloss.NewStyle().Width(bannerWidth).Align(lipgloss.Center).Render(banner)
-		content += lipgloss.JoinHorizontal(lipgloss.Center, stats, "  ", bannerRight) + "\n"
-	} else {
-		content += lipgloss.JoinVertical(lipgloss.Left, stats, banner) + "\n"
+		content += "\n" + lipgloss.Place(d.width, bannerHeight, lipgloss.Left, lipgloss.Top, banner) + "\n"
 	}
 
-	// User info
-	if d.currentUser != nil {
-		content += styles.Info.Render(fmt.Sprintf("Welcome, %s! (User: %s)", d.currentUser.DisplayName, d.currentUser.Name)) + "\n"
+	tabs := dashboardTabProfiles(d.enabledDashboardProfiles())
+	spinnerFrame := ""
+	if d.isCurrentViewLoading() {
+		spinnerFrame = ansi.Strip(d.spinner.View())
+	}
+	if tabBar := renderDashboardTabsWithSpinner(tabs, d.viewMode, d.adhocViewName, d.width, spinnerFrame); tabBar != "" {
+		content += tabBar + "\n"
 	}
 
 	// Unified issues table
@@ -1272,6 +1661,12 @@ func (d *Dashboard) View() string {
 
 	// Build base view; full keybindings live in the contextual help screen.
 	baseView := content + mainContent
+	if d.viewMode == "adhoc" {
+		baseView += "\n" + widgets.RenderModalHints([]widgets.ModalHint{
+			{Key: "L", Description: "Save as view"},
+			{Key: "M", Description: "Rename"},
+		})
+	}
 
 	// Show notification if active (at the top)
 	if d.notification.IsVisible() {
@@ -1288,6 +1683,19 @@ func (d *Dashboard) View() string {
 	}
 	if d.dashboardSelector.IsVisible() {
 		return widgets.OverlayModal(d.dashboardSelector.View(), baseView, d.width, d.height)
+	}
+	if d.searchModal.IsVisible() {
+		return d.searchModal.Overlay(baseView)
+	}
+	if d.jqlModal.IsVisible() {
+		d.jqlModal.SetAccessoryContent(d.jqlHistoryDropdown.View(d.jqlModal.ContentWidth()))
+		return d.jqlModal.Overlay(baseView)
+	}
+	if d.viewNameModal.IsVisible() {
+		return d.viewNameModal.Overlay(baseView)
+	}
+	if d.confirmDeleteView {
+		return widgets.OverlayModal(widgets.RenderConfirmationDialog("Delete saved view? This cannot be undone.", 54), baseView, d.width, d.height)
 	}
 	if d.sprintScopeModal.IsVisible() {
 		return widgets.OverlayModal(d.sprintScopeModal.View(), baseView, d.width, d.height)
@@ -1321,21 +1729,27 @@ func (d *Dashboard) View() string {
 
 func (d *Dashboard) renderStats() string {
 	profile, _ := d.dashboardProfile(d.viewMode)
-	if profile.Resolver != "assigned_sprint" {
+	name := profile.Name
+	if d.viewMode == "adhoc" {
+		if d.adhocViewName != "" {
+			name = d.adhocViewName
+		} else {
+			name = "Ad hoc JQL"
+		}
+	}
+	return renderDashboardStatsPanel(name, d.visibleQueryIssues())
+}
+
+// WelcomeName returns the current user's display name for the application header.
+func (d *Dashboard) WelcomeName() string {
+	return d.currentUserName()
+}
+
+func (d *Dashboard) currentUserName() string {
+	if d.currentUser == nil {
 		return ""
 	}
-
-	sprintNames := make([]string, 0, 1)
-	if len(d.sprintScope) > 0 {
-		for _, sprint := range d.sprintScope {
-			sprintNames = append(sprintNames, sprint.Name)
-		}
-	} else if d.activeSprint != nil {
-		sprintNames = append(sprintNames, d.activeSprint.Name)
-	}
-	stats := countSprintAssignStats(d.sprintIssues, d.currentUser)
-
-	return renderDashboardStatsPanel(d.width, sprintNames, stats)
+	return strings.TrimSpace(d.currentUser.DisplayName)
 }
 
 // IsIssueDetailVisible reports whether the inline issue viewer has focus (for app-level key routing).
@@ -1347,20 +1761,44 @@ func (d *Dashboard) IsIssueDetailVisible() bool {
 func (d *Dashboard) HasActiveModal() bool {
 	return d.showFilterModal || d.transitionModal.IsVisible() ||
 		d.resolveDefectModal.IsVisible() || d.subtasksModal.IsVisible() ||
-		d.dashboardSelector.IsVisible() || d.sprintScopeModal.IsVisible() || d.showIssueDetail
+		d.dashboardSelector.IsVisible() || d.sprintScopeModal.IsVisible() ||
+		d.jqlModal.IsVisible() || d.searchModal.IsVisible() || d.viewNameModal.IsVisible() || d.showIssueDetail
 }
 
 // IsTabLoading reports whether the dashboard is loading or refreshing data.
 func (d *Dashboard) IsTabLoading() bool {
-	return d.loading
+	return d.isCurrentViewLoading()
+}
+
+func (d *Dashboard) startSpinner() tea.Cmd {
+	if d.spinnerRunning {
+		return nil
+	}
+	d.spinnerRunning = true
+	return d.spinner.Tick
+}
+
+func (d *Dashboard) hasPendingQueries() bool {
+	if d.adhocLoading {
+		return true
+	}
+	for _, loading := range d.profileLoading {
+		if loading {
+			return true
+		}
+	}
+	return false
+}
+
+func (d *Dashboard) isCurrentViewLoading() bool {
+	if d.viewMode == "adhoc" {
+		return d.adhocLoading
+	}
+	return d.profileLoading[d.viewMode]
 }
 
 // TabSpinnerFrame returns the current spinner frame without its own styling so
 // the tab style (including the active blue background) applies cleanly.
 func (d *Dashboard) TabSpinnerFrame() string {
-	old := d.spinner.Style
-	d.spinner.Style = lipgloss.NewStyle()
-	frame := d.spinner.View()
-	d.spinner.Style = old
-	return frame
+	return ansi.Strip(d.spinner.View())
 }

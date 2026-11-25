@@ -6,22 +6,6 @@ import (
 	"testing"
 )
 
-func TestBehaviorOverrides(t *testing.T) {
-	t.Setenv("JIRA_TUI_CREATED_LOOKBACK_DAYS", "42")
-
-	if got := CreatedIssueLookbackDays(); got != 42 {
-		t.Fatalf("CreatedIssueLookbackDays() = %d, want 42", got)
-	}
-}
-
-func TestBehaviorDefaults(t *testing.T) {
-	t.Setenv("JIRA_TUI_CREATED_LOOKBACK_DAYS", "")
-
-	if got := CreatedIssueLookbackDays(); got != 30 {
-		t.Fatalf("CreatedIssueLookbackDays() = %d, want 30", got)
-	}
-}
-
 func TestLoadDashboardProfilesMergesExplicitOverrides(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "dashboards.json")
 	data := []byte(`{"dashboards":[{"id":"assigned","name":"My Work","resolver":"assigned_sprint","enabled":true},{"id":"custom","name":"Open Work","jql":"project = {{project}} AND statusCategory != Done","enabled":true}]}`)
@@ -34,17 +18,19 @@ func TestLoadDashboardProfilesMergesExplicitOverrides(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var foundAssigned, foundCustom bool
+	var foundAssigned, foundCustom, foundLegacyAssigned bool
 	for _, profile := range profiles {
 		switch profile.ID {
-		case "assigned":
+		case "assigned-current-sprints":
 			foundAssigned = profile.Name == "My Work"
+		case "assigned":
+			foundLegacyAssigned = true
 		case "custom":
 			foundCustom = profile.JQL != ""
 		}
 	}
-	if !foundAssigned || !foundCustom {
-		t.Fatalf("profiles = %#v, want overridden assigned and custom profiles", profiles)
+	if !foundAssigned || !foundCustom || foundLegacyAssigned {
+		t.Fatalf("profiles = %#v, want migrated assigned and custom profiles only", profiles)
 	}
 	if got := ExpandDashboardJQL("project = {{project}}", "MY PROJECT"); got != "project = 'MY PROJECT'" {
 		t.Fatalf("ExpandDashboardJQL() = %q", got)

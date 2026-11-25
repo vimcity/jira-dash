@@ -87,7 +87,7 @@ func (t *BubbleIssueTable) syncRows() {
 	}
 	now := time.Now()
 	highlightIndex := t.table.GetHighlightedRowIndex()
-	rows := buildIssueRowsWithFilter(t.cachedIssues, t.tableOpts(), "", highlightIndex, now, t.summaryFilter)
+	rows := buildIssueRowsWithFilter(t.cachedIssues, t.tableOpts(), highlightIndex, now, t.summaryFilter)
 	t.table = t.table.WithRows(rows)
 }
 

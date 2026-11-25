@@ -11,6 +11,7 @@ var (
 	ColorText      = lipgloss.Color("#c6d0f5")
 	ColorSubtext   = lipgloss.Color("#a5adce")
 	ColorBlue      = lipgloss.Color("#8caaee")
+	ColorLavender  = lipgloss.Color("#babbf1")
 	ColorGreen     = lipgloss.Color("#a6d189")
 	ColorGreenIcon = lipgloss.Color("#81b165") // Darker green for icons
 	ColorYellow    = lipgloss.Color("#e5c890")
@@ -35,13 +36,22 @@ var ActiveTab = lipgloss.NewStyle().
 	Bold(true).
 	Foreground(ColorBase).
 	Background(ColorBlue).
-	Padding(0, 2).
+	Padding(0, 1).
 	MarginRight(1)
 
 // Inactive tab style
 var InactiveTab = lipgloss.NewStyle().
-	Foreground(ColorSubtext).
-	Padding(0, 2).
+	Foreground(ColorLavender).
+	Background(ColorHighlight).
+	Padding(0, 1).
+	MarginRight(1)
+
+// Ad-hoc tab style (distinct from saved views)
+var AdhocTab = lipgloss.NewStyle().
+	Bold(true).
+	Foreground(ColorBase).
+	Background(ColorYellow).
+	Padding(0, 1).
 	MarginRight(1)
 
 // Divider style

@@ -175,8 +175,8 @@ func (h *Help) buildHelpContent() string {
 
 func helpSections(scope HelpScope) []ShortcutSection {
 	global := ShortcutSection{Title: "GLOBAL NAVIGATION", Items: []ShortcutItem{
-		{Key: "Tab", Desc: "Next screen (Dashboard ↔ Issues)", Tags: []string{"screen", "tab"}},
-		{Key: "Shift+Tab", Desc: "Previous screen", Tags: []string{"screen", "tab"}},
+		{Key: "Tab", Desc: "Next saved JQL view", Tags: []string{"view", "tab"}},
+		{Key: "Shift+Tab", Desc: "Previous saved JQL view", Tags: []string{"view", "tab"}},
 		{Key: "q", Desc: "Quit application", Tags: []string{"quit", "exit"}},
 		{Key: "?", Desc: "Context help for current screen", Tags: []string{"help", "shortcuts"}},
 		{Key: "Esc", Desc: "Go back / cancel / close modal", Tags: []string{"back", "close"}},
@@ -193,9 +193,12 @@ func helpSections(scope HelpScope) []ShortcutSection {
 	}}
 	dashboard := ShortcutSection{Title: "DASHBOARD", Items: []ShortcutItem{
 		{Key: "Enter / v", Desc: "View selected issue details", Tags: []string{"open", "viewer"}},
-		{Key: "t", Desc: "Cycle configured dashboard views", Tags: []string{"view", "dashboard", "cycle"}},
-		{Key: "T", Desc: "Search configured dashboard views", Tags: []string{"view", "dashboard", "search"}},
-		{Key: "P", Desc: "Choose sprint scope for dashboard queries", Tags: []string{"sprint", "scope", "query"}},
+		{Key: "t / Tab", Desc: "Cycle saved JQL views", Tags: []string{"view", "dashboard", "cycle"}},
+		{Key: "T", Desc: "Search saved views", Tags: []string{"view", "dashboard", "search"}},
+		{Key: "J", Desc: "Run JQL; Tab completes fields and assignee/reporter users; Ctrl+↑ opens searchable query history", Tags: []string{"jql", "query", "history", "assignee", "reporter", "autocomplete"}},
+		{Key: "L / M / p / X", Desc: "Save ad-hoc JQL / rename / toggle pin / delete saved JQL view", Tags: []string{"view", "save", "rename", "pin", "delete"}},
+		{Key: "S / R", Desc: "Cycle sort column / reverse sort", Tags: []string{"sort", "table"}},
+		{Key: "P", Desc: "Choose sprint scope for saved views that support it", Tags: []string{"sprint", "scope", "query"}},
 		{Key: "m", Desc: "Change status", Tags: []string{"status", "transition"}},
 		{Key: "K", Desc: "Clone issue", Tags: []string{"clone"}},
 		{Key: "F", Desc: "Toggle flag", Tags: []string{"flag", "blocked"}},
@@ -204,7 +207,8 @@ func helpSections(scope HelpScope) []ShortcutSection {
 		{Key: "y / D", Desc: "Copy summary/title / description", Tags: []string{"copy", "summary", "description"}},
 		{Key: "f", Desc: "Open filter modal", Tags: []string{"filter"}},
 		{Key: "x", Desc: "Clear dashboard filters", Tags: []string{"clear", "filter"}},
-		{Key: "r", Desc: "Reload dashboard issues", Tags: []string{"refresh", "reload"}},
+		{Key: "r", Desc: "Reload current query", Tags: []string{"refresh", "reload"}},
+		{Key: "n", Desc: "Load 100 more query results", Tags: []string{"more", "pagination"}},
 	}}
 	issues := ShortcutSection{Title: "ISSUES TAB", Items: []ShortcutItem{
 		{Key: "Enter / v", Desc: "View selected issue details", Tags: []string{"open", "viewer"}},

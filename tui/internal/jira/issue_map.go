@@ -61,33 +61,39 @@ func (client *Client) MapIssue(data []byte) (*api.Issue, error) {
 
 	parentKey, parentSummary := extractParent(f, epicKey != "")
 	flagged := client.extractFlagged(f)
+	foundInBuildID, _ := client.FoundInBuildFieldID()
+	fixedInBuildID, _ := client.FixedInBuildFieldID()
+	verifiedInBuildID, _ := client.VerifiedInBuildFieldID()
 
 	issue := &api.Issue{
-		Key:           doc.Key,
-		ID:            doc.ID,
-		Summary:       stringField(f["summary"]),
-		Description:   desc,
-		Status:        st,
-		Priority:      prio,
-		IssueType:     it,
-		Assignee:      assignee,
-		Reporter:      *reporter,
-		Created:       parseJiraTime(stringField(f["created"])),
-		Updated:       parseJiraTime(stringField(f["updated"])),
-		StoryPoints:   points,
-		Labels:        labels,
-		Flagged:       flagged,
-		Components:    components,
-		FixVersions:   fixVersions,
-		SprintID:      sprintID,
-		SprintName:    sprintName,
-		EpicKey:       epicKey,
-		EpicName:      epicName,
-		ParentKey:     parentKey,
-		ParentSummary: parentSummary,
-		Subtasks:      subtasks,
-		LinkedIssues:  linked,
-		Attachments:   attachments,
+		Key:             doc.Key,
+		ID:              doc.ID,
+		Summary:         stringField(f["summary"]),
+		Description:     desc,
+		Status:          st,
+		Priority:        prio,
+		IssueType:       it,
+		Assignee:        assignee,
+		Reporter:        *reporter,
+		Created:         parseJiraTime(stringField(f["created"])),
+		Updated:         parseJiraTime(stringField(f["updated"])),
+		StoryPoints:     points,
+		Labels:          labels,
+		FoundInBuild:    customFieldText(f[foundInBuildID]),
+		FixedInBuild:    customFieldText(f[fixedInBuildID]),
+		VerifiedInBuild: customFieldText(f[verifiedInBuildID]),
+		Flagged:         flagged,
+		Components:      components,
+		FixVersions:     fixVersions,
+		SprintID:        sprintID,
+		SprintName:      sprintName,
+		EpicKey:         epicKey,
+		EpicName:        epicName,
+		ParentKey:       parentKey,
+		ParentSummary:   parentSummary,
+		Subtasks:        subtasks,
+		LinkedIssues:    linked,
+		Attachments:     attachments,
 	}
 	_ = spField // field id remembered in extractStoryPoints
 	return issue, nil
@@ -156,6 +162,32 @@ func stringField(v interface{}) string {
 	default:
 		return fmt.Sprint(x)
 	}
+}
+
+func customFieldText(value interface{}) string {
+	switch field := value.(type) {
+	case nil:
+		return ""
+	case string:
+		return strings.TrimSpace(field)
+	case map[string]interface{}:
+		for _, key := range []string{"value", "name", "key", "summary", "displayName"} {
+			if text := customFieldText(field[key]); text != "" {
+				return text
+			}
+		}
+	case []interface{}:
+		values := make([]string, 0, len(field))
+		for _, item := range field {
+			if text := customFieldText(item); text != "" {
+				values = append(values, text)
+			}
+		}
+		return strings.Join(values, ", ")
+	default:
+		return strings.TrimSpace(fmt.Sprint(field))
+	}
+	return ""
 }
 
 func stringSliceField(v interface{}) []string {

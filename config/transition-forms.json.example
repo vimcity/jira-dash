@@ -4,7 +4,7 @@
       "id": "resolve",
       "name": "Resolve issue",
       "enabled": true,
-      "issue_types": ["Bug"],
+      "issue_types": ["Bug", "Defect"],
       "transition_matches": ["resolve", "close", "done"],
       "fields": [
         {"name": "resolution", "required": true},

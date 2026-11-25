@@ -13,9 +13,9 @@
   "subtasks": "s",
   "transition": "m",
   "refresh": "r",
-  "filter": "f",
+  "filter": "/",
   "clear_filters": "x",
-  "search_issue": "/",
+  "search_issue": "f",
   "sprint_scope": "T",
   "sprint_filter": "t",
   "jql": "J",
@@ -27,5 +27,9 @@
   "sort": "S",
   "reverse_sort": "R",
   "search_views": "T",
-  "choose_sprint_scope": "P"
+  "choose_sprint_scope": "P",
+  "save_view": "L",
+  "rename_view": "M",
+  "toggle_pin": "p",
+  "delete_view": "X"
 }

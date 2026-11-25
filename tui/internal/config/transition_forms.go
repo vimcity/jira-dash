@@ -30,8 +30,8 @@ func DefaultTransitionForms() []TransitionFormProfile {
 		{
 			ID:                "resolve",
 			Name:              "Resolve issue",
-			Enabled:           false,
-			IssueTypes:        []string{"Bug"},
+			Enabled:           true,
+			IssueTypes:        []string{"Bug", "Defect"},
 			TransitionMatches: []string{"resolve", "close", "done"},
 			Fields: []TransitionFormField{
 				{Name: "resolution", Required: true},

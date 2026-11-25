@@ -330,6 +330,15 @@ func (d *IssueDetail) renderDetailsTab() string {
 	}
 	metadataRows = append(metadataRows, "  "+labelStyle.Render("Assignee: ")+assigneeValue)
 	metadataRows = append(metadataRows, "  "+labelStyle.Render("Reporter: ")+valueStyle.Render(d.issue.Reporter.DisplayName))
+	for _, field := range []struct{ label, value string }{
+		{"Found in Build", d.issue.FoundInBuild},
+		{"Fixed in Build", d.issue.FixedInBuild},
+		{"Verified in Build", d.issue.VerifiedInBuild},
+	} {
+		if strings.TrimSpace(field.value) != "" {
+			metadataRows = append(metadataRows, "  "+labelStyle.Render(field.label+": ")+valueStyle.Render(field.value))
+		}
+	}
 	metadataRows = append(metadataRows, fmt.Sprintf("  %s%s (%s)",
 		labelStyle.Render("Created: "),
 		d.issue.Created.Format("Jan 2, 2006 15:04"),

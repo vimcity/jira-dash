@@ -498,6 +498,9 @@ func (d *IssueDetail) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			d.wantsClose = true
 			return d, nil
 		case "c":
+			if d.activeTab == "linked" && d.issue != nil {
+				return d, copyToClipboard(d.issue.Key)
+			}
 			// Add comment
 			d.showCommentInput = true
 			return d, d.commentInput.Focus()
@@ -602,6 +605,9 @@ func (d *IssueDetail) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return d, d.fixVersionsModal.Show(d.issue.Key, currentVersionID)
 			}
 		case "C":
+			if d.activeTab == "linked" && d.issue != nil {
+				return d, copyToClipboard(d.apiClient.IssueURL(d.issue.Key))
+			}
 			// Edit components - show modal (Shift+C)
 			if d.issue != nil && !d.componentsModal.IsVisible() {
 				d.componentsModal.SetWidth(d.width)

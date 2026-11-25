@@ -191,10 +191,11 @@ func (m *SelectorModal) Update(msg tea.Msg) tea.Cmd {
 		// Select current item
 		if len(m.filteredItems) > 0 && m.cursor < len(m.filteredItems) {
 			selected := m.filteredItems[m.cursor]
+			context := m.context
 			m.Hide()
 			return func() tea.Msg {
 				return SelectItemCmd{
-					Context: m.context,
+					Context: context,
 					ItemID:  selected.ID,
 				}
 			}
@@ -204,10 +205,11 @@ func (m *SelectorModal) Update(msg tea.Msg) tea.Cmd {
 	case "ctrl+x":
 		// Clear selection (if allowed)
 		if m.config.AllowClear {
+			context := m.context
 			m.Hide()
 			return func() tea.Msg {
 				return SelectItemCmd{
-					Context: m.context,
+					Context: context,
 					ItemID:  "", // Empty string to clear
 				}
 			}

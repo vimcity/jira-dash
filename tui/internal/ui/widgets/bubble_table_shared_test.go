@@ -16,7 +16,7 @@ func TestBuildIssueRowDataHighlightsBracketsInSummary(t *testing.T) {
 		Summary: "[Example App] Fix the thing",
 		Status:  api.Status{Name: "Open"},
 	}
-	row := buildIssueRowData(issue, bubbleTableOptions{}, "", time.Now(), false)
+	row := buildIssueRowData(issue, bubbleTableOptions{}, time.Now(), false)
 	summary, ok := row[tblColSummary].(string)
 	if !ok {
 		t.Fatalf("summary cell type %T, want string", row[tblColSummary])
@@ -33,7 +33,7 @@ func TestBuildIssueRowDataUsesStyledCells(t *testing.T) {
 		Summary: "Plain summary",
 		Status:  api.Status{Name: "Open"},
 	}
-	row := buildIssueRowData(issue, bubbleTableOptions{showPoints: true}, "", time.Now(), false)
+	row := buildIssueRowData(issue, bubbleTableOptions{showPoints: true}, time.Now(), false)
 	if _, ok := row[tblColKey].(table.StyledCell); !ok {
 		t.Fatalf("key cell type %T, want StyledCell", row[tblColKey])
 	}

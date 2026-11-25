@@ -14,30 +14,16 @@ import (
 	"github.com/vimcity/jira-dash/internal/ui/keybindings"
 	"github.com/vimcity/jira-dash/internal/ui/messages"
 	"github.com/vimcity/jira-dash/internal/ui/screens"
-	"github.com/vimcity/jira-dash/internal/ui/screens/issues"
 	"github.com/vimcity/jira-dash/internal/ui/styles"
 )
 
-// Screen is the top-level tab (Dashboard or Issues).
-type Screen int
-
-const (
-	DashboardScreen Screen = iota
-	IssuesScreen
-)
-
-// App is the root Bubble Tea model.
+// App is the root Bubble Tea model. Saved JQL views live inside one shared issue table.
 type App struct {
-	currentScreen Screen
-	width         int
-	height        int
-	apiClient     *api.Client
-	dashboard     tea.Model
-	issues        tea.Model
-	help          *screens.Help
-	refreshTicker *time.Ticker
-	refreshDone   chan bool
-	lastRefresh   time.Time
+	width     int
+	height    int
+	apiClient *api.Client
+	dashboard tea.Model
+	help      *screens.Help
 }
 
 // NewApp builds the app with a shared API client.
@@ -45,31 +31,9 @@ func NewApp() *App {
 	apiClient := api.DefaultClient()
 	keybindings.Load()
 	return &App{
-		currentScreen: DashboardScreen,
-		apiClient:     apiClient,
-		dashboard:     screens.NewDashboardWithClient(apiClient),
+		apiClient: apiClient,
+		dashboard: screens.NewDashboardWithClient(apiClient),
 	}
-}
-
-func (a *App) ensureIssues() *issues.Issues {
-	if a.issues == nil {
-		a.issues = issues.NewIssuesWithClient(a.apiClient)
-	}
-	return a.issues.(*issues.Issues)
-}
-
-func (a *App) activateScreen(screen Screen) tea.Cmd {
-	if screen != IssuesScreen || a.issues != nil {
-		return nil
-	}
-
-	issuesScreen := a.ensureIssues()
-	contentHeight := a.height - styles.AppHeaderHeight - styles.AppFooterHeight
-	if contentHeight < 1 {
-		contentHeight = 1
-	}
-	issuesScreen.Update(tea.WindowSizeMsg{Width: a.width, Height: contentHeight})
-	return issuesScreen.Init()
 }
 
 type configFetchedMsg struct{ err error }
@@ -123,63 +87,39 @@ func checkScheduledRefreshCmd() tea.Cmd {
 	}
 }
 
-// Init starts parallel loading for dashboard and issues.
+// Init fetches backend config before starting the saved-query table.
 func (a *App) Init() tea.Cmd {
-	return tea.Batch(
-		fetchConfigCmd(a.apiClient),
-		a.dashboard.Init(),
-		checkScheduledRefreshCmd(),
-	)
+	return fetchConfigCmd(a.apiClient)
 }
 
-func (a *App) routeActiveScreenUpdate(msg tea.Msg) tea.Cmd {
+func (a *App) routeActiveViewUpdate(msg tea.Msg) tea.Cmd {
 	var cmd tea.Cmd
-	switch a.currentScreen {
-	case DashboardScreen:
-		a.dashboard, cmd = a.dashboard.Update(msg)
-	case IssuesScreen:
-		if a.issues != nil {
-			a.issues, cmd = a.issues.Update(msg)
-		}
-	}
+	a.dashboard, cmd = a.dashboard.Update(msg)
 	return cmd
 }
 
-func (a *App) currentScreenHasActiveModal() bool {
-	var screen tea.Model
-	switch a.currentScreen {
-	case DashboardScreen:
-		screen = a.dashboard
-	case IssuesScreen:
-		screen = a.issues
-	default:
-		return false
-	}
-	if checker, ok := screen.(interface{ HasActiveModal() bool }); ok {
+func (a *App) currentViewHasActiveModal() bool {
+	if checker, ok := a.dashboard.(interface{ HasActiveModal() bool }); ok {
 		return checker.HasActiveModal()
 	}
 	return false
 }
 
 func (a *App) issueDetailHostsContextHelp() bool {
-	switch a.currentScreen {
-	case DashboardScreen:
-		if h, ok := a.dashboard.(interface{ IsIssueDetailVisible() bool }); ok {
-			return h.IsIssueDetailVisible()
-		}
-	case IssuesScreen:
-		if h, ok := a.issues.(interface{ IsIssueDetailVisible() bool }); ok {
-			return h.IsIssueDetailVisible()
-		}
+	if checker, ok := a.dashboard.(interface{ IsIssueDetailVisible() bool }); ok {
+		return checker.IsIssueDetailVisible()
 	}
 	return false
 }
 
-// Update routes keys and broadcasts data messages to both screens.
+// Update routes keys and messages through the shared saved-query table.
 func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	var cmds []tea.Cmd
 
 	switch msg := msg.(type) {
+	case configFetchedMsg:
+		return a, tea.Batch(a.dashboard.Init(), checkScheduledRefreshCmd())
+
 	case tea.KeyMsg:
 		if a.help != nil {
 			if msg.String() == "ctrl+c" {
@@ -202,8 +142,8 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 
 		if msg.String() == "ctrl+c" || keybindings.Is(msg.String(), bindings.Quit) {
-			if msg.String() == bindings.Quit && a.currentScreenHasActiveModal() {
-				return a, a.routeActiveScreenUpdate(msg)
+			if msg.String() == bindings.Quit && a.currentViewHasActiveModal() {
+				return a, a.routeActiveViewUpdate(msg)
 			}
 			return a, tea.Quit
 		}
@@ -213,53 +153,17 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return a, a.help.Init()
 		}
 
-		switch msg.String() {
-		case "shift+tab":
-			if a.currentScreenHasActiveModal() {
-				return a, a.routeActiveScreenUpdate(msg)
-			}
-			if a.currentScreen == DashboardScreen {
-				a.currentScreen = IssuesScreen
-			} else {
-				a.currentScreen = DashboardScreen
-			}
-			return a, a.activateScreen(a.currentScreen)
-
-		case "tab":
-			if a.currentScreenHasActiveModal() {
-				return a, a.routeActiveScreenUpdate(msg)
-			}
-			if a.currentScreen == DashboardScreen {
-				a.currentScreen = IssuesScreen
-			} else {
-				a.currentScreen = DashboardScreen
-			}
-			return a, a.activateScreen(a.currentScreen)
-		}
-
-		var cmd tea.Cmd
-		switch a.currentScreen {
-		case DashboardScreen:
-			a.dashboard, cmd = a.dashboard.Update(msg)
-		case IssuesScreen:
-			if a.issues != nil {
-				a.issues, cmd = a.issues.Update(msg)
-			}
-		}
-		return a, cmd
+		return a, a.routeActiveViewUpdate(msg)
 
 	case tea.WindowSizeMsg:
 		a.width = msg.Width
 		a.height = msg.Height
-		contentHeight := a.height - styles.AppHeaderHeight - styles.AppFooterHeight
+		contentHeight := a.height - styles.AppFooterHeight
 		if contentHeight < 1 {
 			contentHeight = 1
 		}
 		constrainedMsg := tea.WindowSizeMsg{Width: msg.Width, Height: contentHeight}
 		a.dashboard, _ = a.dashboard.Update(constrainedMsg)
-		if a.issues != nil {
-			a.issues, _ = a.issues.Update(constrainedMsg)
-		}
 		if a.help != nil {
 			updatedHelp, _ := a.help.Update(msg)
 			a.help = updatedHelp.(*screens.Help)
@@ -278,23 +182,9 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	isMsg := strings.HasSuffix(msgType, "Msg") && !strings.Contains(msgType, "Cmd")
 	isCmd := strings.HasSuffix(msgType, "Cmd") || strings.Contains(msgType, "Cmd")
 
-	if isMsg {
-		var dashCmd, issuesCmd tea.Cmd
-		a.dashboard, dashCmd = a.dashboard.Update(msg)
-		if a.issues != nil {
-			a.issues, issuesCmd = a.issues.Update(msg)
-		}
-		cmds = append(cmds, dashCmd, issuesCmd)
-	} else if isCmd {
+	if isMsg || isCmd {
 		var cmd tea.Cmd
-		switch a.currentScreen {
-		case DashboardScreen:
-			a.dashboard, cmd = a.dashboard.Update(msg)
-		case IssuesScreen:
-			if a.issues != nil {
-				a.issues, cmd = a.issues.Update(msg)
-			}
-		}
+		a.dashboard, cmd = a.dashboard.Update(msg)
 		cmds = append(cmds, cmd)
 	}
 
@@ -305,14 +195,7 @@ func (a *App) currentHelpScope() screens.HelpScope {
 	if a.issueDetailHostsContextHelp() {
 		return screens.HelpScopeIssueDetail
 	}
-	switch a.currentScreen {
-	case DashboardScreen:
-		return screens.HelpScopeDashboard
-	case IssuesScreen:
-		return screens.HelpScopeIssues
-	default:
-		return screens.HelpScopeAll
-	}
+	return screens.HelpScopeDashboard
 }
 
 // View draws header, active screen, footer.
@@ -323,61 +206,14 @@ func (a *App) View() string {
 	if a.help != nil {
 		return a.help.View()
 	}
-	header := a.renderHeader()
-	var content string
-	switch a.currentScreen {
-	case DashboardScreen:
-		content = a.dashboard.View()
-	case IssuesScreen:
-		if a.issues == nil {
-			content = "Loading Issues..."
-		} else {
-			content = a.issues.View()
-		}
-	}
-	availableHeight := a.height - styles.AppHeaderHeight - styles.AppFooterHeight
+	content := a.dashboard.View()
+	availableHeight := a.height - styles.AppFooterHeight
 	if availableHeight < 1 {
 		availableHeight = 1
 	}
 	contentStyle := lipgloss.NewStyle().Width(a.width).Height(availableHeight)
 	content = contentStyle.Render(content)
-	return lipgloss.JoinVertical(lipgloss.Left, header, content, a.renderFooter())
-}
-
-func (a *App) renderHeader() string {
-	tabs := []struct {
-		screen Screen
-		name   string
-		icon   string
-		model  tea.Model
-	}{
-		{DashboardScreen, "Dashboard", "󰕮", a.dashboard},
-		{IssuesScreen, "Issues", "󰸗", a.issues},
-	}
-
-	var renderedTabs []string
-	for _, tab := range tabs {
-		renderedTabs = append(renderedTabs, a.renderTabLabel(tab.screen, tab.name, tab.icon, tab.model))
-	}
-
-	title := styles.Title.Render(" Jira TUI")
-	tabRow := lipgloss.JoinHorizontal(lipgloss.Top, renderedTabs...)
-	return lipgloss.JoinVertical(lipgloss.Left, title, tabRow, "")
-}
-
-func (a *App) renderTabLabel(screen Screen, name, icon string, model tea.Model) string {
-	label := icon + " " + name
-	if loader, ok := model.(interface {
-		IsTabLoading() bool
-		TabSpinnerFrame() string
-	}); ok && loader.IsTabLoading() {
-		label = loader.TabSpinnerFrame() + name
-	}
-
-	if a.currentScreen == screen {
-		return styles.ActiveTab.Render(label)
-	}
-	return styles.InactiveTab.Render(label)
+	return lipgloss.JoinVertical(lipgloss.Left, content, a.renderFooter())
 }
 
 func (a *App) renderFooter() string {

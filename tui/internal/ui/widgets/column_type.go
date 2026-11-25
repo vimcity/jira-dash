@@ -12,5 +12,4 @@ const (
 	ColReporter
 	ColPoints
 	ColUpdated
-	ColSection // Dashboard section labels (Assigned/Created)
 )

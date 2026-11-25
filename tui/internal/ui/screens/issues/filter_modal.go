@@ -1,8 +1,6 @@
 package issues
 
-import (
-	tea "github.com/charmbracelet/bubbletea"
-)
+import tea "github.com/charmbracelet/bubbletea"
 
 // handleFilterModalInput processes keyboard input for the filter modal
 func (i *Issues) handleFilterModalInput(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
@@ -15,17 +13,7 @@ func (i *Issues) handleFilterModalInput(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return i, nil
 
 	case "ctrl+up":
-		// Navigate to older search history
-		i.searchHistory.SetValue(i.filterInputValue)
-		i.searchHistory.HandleUp()
-		i.filterInputValue = i.searchHistory.GetValue()
-		return i, nil
-
-	case "ctrl+down":
-		// Navigate to newer search history
-		i.searchHistory.HandleDown()
-		i.filterInputValue = i.searchHistory.GetValue()
-		return i, nil
+		return i.openHistoryDropdown("filter")
 
 	case "tab", "shift+tab", "down", "up":
 		// Cycle through text filter modes

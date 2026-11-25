@@ -4,19 +4,16 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/charmbracelet/lipgloss"
 	table "github.com/evertras/bubble-table/table"
 	"github.com/vimcity/jira-dash/internal/api"
-	"github.com/vimcity/jira-dash/internal/ui/styles"
 )
 
-// DashboardIssue wraps an Issue with its section label.
+// DashboardIssue holds an issue displayed in a dashboard view.
 type DashboardIssue struct {
-	Issue   api.Issue
-	Section string
+	Issue api.Issue
 }
 
-// BubbleDashboardTable wraps bubble-table for dashboard display with section labels.
+// BubbleDashboardTable wraps bubble-table for dashboard issue views.
 type BubbleDashboardTable struct {
 	table        table.Model
 	width        int
@@ -24,19 +21,17 @@ type BubbleDashboardTable struct {
 	sortColumn   ColumnType
 	sortDesc     bool
 	cachedIssues []DashboardIssue
-	sectionLabel string
 	isActive     bool
 	columnOffset int
 }
 
 // NewBubbleDashboardTable creates a new bubble-table for dashboard.
-func NewBubbleDashboardTable(width, maxRows int, sectionLabel string) *BubbleDashboardTable {
+func NewBubbleDashboardTable(width, maxRows int) *BubbleDashboardTable {
 	bt := &BubbleDashboardTable{
-		width:        width,
-		maxRows:      maxRows,
-		sortColumn:   ColUpdated,
-		sortDesc:     true,
-		sectionLabel: sectionLabel,
+		width:      width,
+		maxRows:    maxRows,
+		sortColumn: ColUpdated,
+		sortDesc:   true,
 	}
 	bt.rebuildColumns()
 	return bt
@@ -44,7 +39,6 @@ func NewBubbleDashboardTable(width, maxRows int, sectionLabel string) *BubbleDas
 
 func (t *BubbleDashboardTable) tableOpts() bubbleTableOptions {
 	return bubbleTableOptions{
-		showSection:     true,
 		showPoints:      true,
 		showReporter:    true,
 		showUpdated:     true,
@@ -132,8 +126,7 @@ func (t *BubbleDashboardTable) Update(msg interface{}) {
 func (t *BubbleDashboardTable) View() string {
 	t.syncRows()
 	t.table = t.table.WithStaticFooter(t.footerText())
-	labelStyle := lipgloss.NewStyle().Bold(true).Foreground(styles.ColorBlue)
-	return labelStyle.Render(t.sectionLabel) + "\n" + t.table.View()
+	return t.table.View()
 }
 
 func (t *BubbleDashboardTable) GetSelectedIndex() int {
@@ -175,10 +168,6 @@ func (t *BubbleDashboardTable) SetWidth(width int) {
 func (t *BubbleDashboardTable) SetActive(active bool) {
 	t.isActive = active
 	t.table = t.table.Focused(active)
-}
-
-func (t *BubbleDashboardTable) SetSectionLabel(label string) {
-	t.sectionLabel = label
 }
 
 func (t *BubbleDashboardTable) GetTotalRows() int {

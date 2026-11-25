@@ -8,6 +8,5 @@ const (
 
 	TableJumpRows   = 10
 	MinVisibleRows  = 5
-	AppHeaderHeight = 3
 	AppFooterHeight = 1
 )
