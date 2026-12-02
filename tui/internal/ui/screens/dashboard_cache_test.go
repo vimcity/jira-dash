@@ -16,6 +16,7 @@ func newCacheTestDashboard() *Dashboard {
 		profileIssues:     make(map[string][]api.Issue),
 		profileFresh:      make(map[string]bool),
 		issuesTable:       widgets.NewBubbleDashboardTable(80, 10),
+		findModal:         widgets.NewFindModal(),
 	}
 }
 

@@ -16,7 +16,7 @@ func TestRefreshCombinedIssuesTableUsesActiveViewQueryResults(t *testing.T) {
 		{Key: "PAY-1", Summary: "Show this", IssueType: api.IssueType{Name: "Story"}},
 		{Key: "PAY-2", Summary: "Hide this", IssueType: api.IssueType{Name: "Bug"}},
 	}
-	dashboard.filterValue = "show"
+	dashboard.findModal.SetQuery("show")
 
 	dashboard.refreshCombinedIssuesTable()
 	if got := dashboard.issuesTable.GetTotalRows(); got != 1 {

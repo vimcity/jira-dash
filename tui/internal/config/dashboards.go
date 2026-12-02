@@ -19,6 +19,7 @@ type DashboardProfile struct {
 	Enabled     bool   `json:"enabled"`
 	Pinned      bool   `json:"pinned,omitempty"`
 	DefaultView bool   `json:"default_view,omitempty"`
+	Priority    int    `json:"priority,omitempty"` // Lower = earlier in tab order. Omitted uses default order.
 }
 
 // DefaultDashboardProfiles returns generic views that work without a config file.
@@ -116,6 +117,7 @@ func mergeDashboardProfiles(overrides []DashboardProfile) []DashboardProfile {
 		}
 		defaults = append(defaults, override)
 	}
+	sortDashboardProfiles(defaults)
 	return defaults
 }
 
@@ -179,6 +181,26 @@ func dashboardConfigPathForWrite() (string, error) {
 		return "", err
 	}
 	return filepath.Join(home, ".config", "jira-tui", "dashboards.json"), nil
+}
+
+func sortDashboardProfiles(profiles []DashboardProfile) {
+	byID := make(map[string]int, len(profiles))
+	for i, p := range profiles {
+		byID[p.ID] = i
+	}
+	priority := func(p DashboardProfile) int {
+		if p.Priority != 0 {
+			return p.Priority
+		}
+		return byID[p.ID]
+	}
+	for i := 1; i < len(profiles); i++ {
+		j := i
+		for j > 0 && priority(profiles[j-1]) > priority(profiles[j]) {
+			profiles[j-1], profiles[j] = profiles[j], profiles[j-1]
+			j--
+		}
+	}
 }
 
 // ExpandDashboardJQL expands dashboard placeholders using open sprints.

@@ -90,6 +90,7 @@ func TestDeleteSavedViewRemovesItAndSelectsFallback(t *testing.T) {
 		profileGeneration: map[string]int{},
 		notification:      widgets.NewNotification(),
 		issuesTable:       widgets.NewBubbleDashboardTable(80, 10),
+		findModal:         widgets.NewFindModal(),
 		apiClient:         &api.Client{},
 	}
 	dashboard.deleteCurrentSavedView()
@@ -115,6 +116,7 @@ func TestLoadingIndicatorTracksOnlyActiveView(t *testing.T) {
 			"old-view": true,
 		},
 		issuesTable: widgets.NewBubbleDashboardTable(80, 10),
+		findModal:   widgets.NewFindModal(),
 	}
 
 	dashboard.selectDashboard("cached-view")
@@ -137,6 +139,7 @@ func TestLateAdhocResponseDoesNotHideSavedViewSpinner(t *testing.T) {
 		adhocLoading:    true,
 		adhocGeneration: 1,
 		profileIssues:   map[string][]api.Issue{},
+		findModal:       widgets.NewFindModal(),
 	}
 	dashboard.Update(dashboardAdhocLoadedMsg{generation: 1, err: errors.New("query failed")})
 	if !dashboard.IsTabLoading() {

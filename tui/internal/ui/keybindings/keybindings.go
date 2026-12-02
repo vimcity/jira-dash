@@ -47,8 +47,8 @@ type Bindings struct {
 var current = Bindings{
 	Quit: "q", Help: "?", ToggleTab: "tab", CopyKey: "c", CopyLink: "C",
 	CopyTitle: "y", CopyDesc: "D", NextView: "t", OpenIssue: "enter", ViewDetail: "v",
-	Subtasks: "s", Transition: "m", Refresh: "r", Filter: "/", ClearFilters: "x",
-	SearchIssue: "f", SprintScope: "T", SprintFilter: "t", JQL: "J", EditJQL: "e",
+	Subtasks: "s", Transition: "m", Refresh: "r", Filter: "f", ClearFilters: "x",
+	SearchIssue: "i", SprintScope: "T", SprintFilter: "t", JQL: "J", EditJQL: "e",
 	LoadMore: "n", Assign: "a", Clone: "K", Flag: "F", CopyIssueKey: "c",
 	Sort: "S", ReverseSort: "R", SearchViews: "T", ChooseSprintScope: "P",
 	SaveView: "L", RenameView: "M", TogglePin: "p", DeleteView: "X",

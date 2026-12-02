@@ -107,9 +107,8 @@ type Dashboard struct {
 	pendingViewJQL     string
 	pendingViewID      string
 	pendingViewAction  string
-	jqlModal           *widgets.InputModal
-	searchModal        *widgets.InputModal
-	viewNameModal      *widgets.InputModal
+	jqlModal    *widgets.InputModal
+	viewNameModal *widgets.InputModal
 	sprintScopeModal   *widgets.SprintSelectorModal
 	sprintScopeIDs     []string
 	sprintScope        []api.Sprint
@@ -135,16 +134,8 @@ type Dashboard struct {
 	sortColumn widgets.ColumnType
 	sortDesc   bool
 
-	// Filter modal
-	showFilterModal  bool
-	filterMode       string // "summary", "status", "issueType"
-	filterInputValue string // Temporary value being typed
-	filterValue      string // Applied summary/key filter
-	statusFilter     string // Applied status filter
-	issueTypeFilter  string // Applied issue type filter
-	assigneeFilter   string
-	reporterFilter   string
-	labelsFilter     string
+	// Find modal (replaces old filter modal)
+	findModal *widgets.FindModal
 
 	// Assignee autocomplete (for 'a' key on table rows)
 	assignAutocomplete   *widgets.Autocomplete
@@ -217,6 +208,7 @@ func NewDashboardWithClient(client *api.Client) *Dashboard {
 		}),
 		profileLoadError: profileErr,
 		sprintScopeModal: widgets.NewSprintSelectorModalWithClient(client, nil),
+		findModal:        widgets.NewFindModal(),
 	}
 	d.jqlModal = widgets.NewInputModal(widgets.InputModalConfig{
 		Title:            "JQL",
@@ -235,18 +227,6 @@ func NewDashboardWithClient(client *api.Client) *Dashboard {
 		InputHint:   "e.g. PROJ-123",
 		OnSubmit: func(name string) tea.Cmd {
 			return func() tea.Msg { return dashboardQueryNameSubmittedMsg{name: name} }
-		},
-	})
-	d.searchModal = widgets.NewInputModal(widgets.InputModalConfig{
-		Title: "Find Issue by Key", BorderColor: styles.ColorBlue, Width: 50,
-		InputLabel: "Issue key", InputHint: "e.g. PROJ-123",
-		TransformKey: strings.ToUpper,
-		OnSubmit: func(value string) tea.Cmd {
-			key := strings.TrimSpace(value)
-			return func() tea.Msg {
-				issue, err := client.GetIssue(key)
-				return messages.IssueSearchedMsg{Issue: issue, Err: err}
-			}
 		},
 	})
 	d.assignAutocomplete = widgets.NewAutocomplete(client)
@@ -459,38 +439,9 @@ func (d *Dashboard) loadMoreResults() tea.Cmd {
 	return nil
 }
 
-func (d *Dashboard) openFilterModal() {
-	d.showFilterModal = true
-	if d.filterMode == "" {
-		d.filterMode = "summary"
-	}
-	switch d.filterMode {
-	case "summary":
-		d.filterInputValue = d.filterValue
-	case "status":
-		d.filterInputValue = d.statusFilter
-	case "issueType":
-		d.filterInputValue = d.issueTypeFilter
-	case "assignee":
-		d.filterInputValue = d.assigneeFilter
-	case "reporter":
-		d.filterInputValue = d.reporterFilter
-	case "labels":
-		d.filterInputValue = d.labelsFilter
-	}
-}
 
-func (d *Dashboard) clearFilters() {
-	d.filterValue = ""
-	d.statusFilter = ""
-	d.issueTypeFilter = ""
-	d.assigneeFilter = ""
-	d.reporterFilter = ""
-	d.labelsFilter = ""
-	d.filterMode = ""
-	d.filterInputValue = ""
-	d.refreshCombinedIssuesTable()
-}
+
+
 
 func (d *Dashboard) submitAdhocQuery(jql string) tea.Cmd {
 	d.adhocJQL = config.ExpandDashboardJQLWithScope(
@@ -877,19 +828,26 @@ func (d *Dashboard) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return d, nil
 
-	case messages.IssueSearchedMsg:
-		d.searchModal.SetLoading(false)
-		if msg.Err != nil {
-			return d, d.notification.Show("Search failed: "+msg.Err.Error(), widgets.NotificationError)
+	case widgets.FetchIssueCmd:
+		issue, err := d.apiClient.GetIssue(msg.IssueKey)
+		if err != nil {
+			return d, d.notification.Show("Could not find issue: "+err.Error(), widgets.NotificationError)
 		}
-		if msg.Issue != nil {
-			d.searchModal.Hide()
-			d.clearFilters()
-			d.adhocJQL = "key = " + msg.Issue.Key
-			d.viewMode = "adhoc"
-			d.profileIssues["adhoc"] = []api.Issue{*msg.Issue}
-			d.refreshCombinedIssuesTable()
-		}
+		d.findModal.SetQuery("")
+		d.adhocJQL = "key = " + msg.IssueKey
+		d.viewMode = "adhoc"
+		d.profileIssues["adhoc"] = []api.Issue{*issue}
+		d.refreshCombinedIssuesTable()
+		return d, nil
+
+	case widgets.ApplyLocalFilterCmd:
+		d.findModal.SetQuery(msg.Query)
+		d.refreshCombinedIssuesTable()
+		return d, nil
+
+	case widgets.LiveFilterCmd:
+		d.findModal.SetQuery(msg.Query)
+		d.refreshCombinedIssuesTable()
 		return d, nil
 
 	case dashboardJQLUsersLoadedMsg:
@@ -942,8 +900,7 @@ func (d *Dashboard) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		d.dashboardSelector.SetWidth(dashboardSelectorWidth(msg.Width))
 		d.sprintScopeModal.SetWidth(msg.Width)
 		d.jqlModal.SetScreenSize(msg.Width, msg.Height)
-		d.searchModal.SetScreenSize(msg.Width, msg.Height)
-		d.viewNameModal.SetScreenSize(msg.Width, msg.Height)
+			d.viewNameModal.SetScreenSize(msg.Width, msg.Height)
 		maxRows := d.getMaxVisibleRows()
 		d.issuesTable.SetPageSize(maxRows)
 		// Update issue detail size if showing
@@ -972,9 +929,7 @@ func (d *Dashboard) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			return d, cmd
 		}
-		if d.searchModal.IsVisible() {
-			return d, d.searchModal.Update(msg)
-		}
+
 		if d.jqlModal.IsVisible() {
 			switch msg.String() {
 			case "ctrl+up":
@@ -994,9 +949,11 @@ func (d *Dashboard) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return d, d.viewNameModal.Update(msg)
 		}
 
-		// Handle filter modal input (highest priority when open)
-		if d.showFilterModal {
-			return d, d.handleFilterModalInput(msg)
+		// Handle find modal input (highest priority when open)
+		if d.findModal.IsVisible() {
+			var cmd tea.Cmd
+			d.findModal, cmd = d.findModal.Update(msg)
+			return d, cmd
 		}
 
 		// Handle transition modal input (highest priority after issue detail)
@@ -1049,10 +1006,7 @@ func (d *Dashboard) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if keybindings.Is(msg.String(), bindings.SearchViews) {
 			return d, d.openDashboardSelector()
 		}
-		if keybindings.Is(msg.String(), bindings.SearchIssue) {
-			d.searchModal.Show("")
-			return d, nil
-		}
+
 		if keybindings.Is(msg.String(), bindings.JQL) {
 			return d, d.openJQLModal()
 		}
@@ -1076,11 +1030,11 @@ func (d *Dashboard) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return d, d.loadMoreResults()
 		}
 		if keybindings.Is(msg.String(), bindings.Filter) {
-			d.openFilterModal()
-			return d, nil
+			return d, d.findModal.Show()
 		}
 		if keybindings.Is(msg.String(), bindings.ClearFilters) {
-			d.clearFilters()
+			d.findModal.SetQuery("")
+			d.refreshCombinedIssuesTable()
 			return d, nil
 		}
 		if keybindings.Is(msg.String(), bindings.SaveView) {
@@ -1542,6 +1496,11 @@ func (d *Dashboard) visibleQueryIssues() []api.Issue {
 	return visible
 }
 
+// issueMatchesFilters returns true when an issue passes the active find filter.
+func (d *Dashboard) issueMatchesFilters(issue api.Issue) bool {
+	return widgets.IssueMatchesFind(issue, d.findModal.Query())
+}
+
 func (d *Dashboard) refreshCombinedIssuesTable() {
 	issues := d.visibleQueryIssues()
 	combinedIssues := make([]widgets.DashboardIssue, 0, len(issues))
@@ -1684,9 +1643,7 @@ func (d *Dashboard) View() string {
 	if d.dashboardSelector.IsVisible() {
 		return widgets.OverlayModal(d.dashboardSelector.View(), baseView, d.width, d.height)
 	}
-	if d.searchModal.IsVisible() {
-		return d.searchModal.Overlay(baseView)
-	}
+
 	if d.jqlModal.IsVisible() {
 		d.jqlModal.SetAccessoryContent(d.jqlHistoryDropdown.View(d.jqlModal.ContentWidth()))
 		return d.jqlModal.Overlay(baseView)
@@ -1701,9 +1658,9 @@ func (d *Dashboard) View() string {
 		return widgets.OverlayModal(d.sprintScopeModal.View(), baseView, d.width, d.height)
 	}
 
-	// Show filter modal if open
-	if d.showFilterModal {
-		modalView := d.renderFilterModal()
+	// Show find modal if open
+	if d.findModal.IsVisible() {
+		modalView := d.findModal.View()
 		return widgets.OverlayModal(modalView, baseView, d.width, d.height)
 	}
 
@@ -1759,10 +1716,10 @@ func (d *Dashboard) IsIssueDetailVisible() bool {
 
 // HasActiveModal returns true if any modal or overlay is currently open.
 func (d *Dashboard) HasActiveModal() bool {
-	return d.showFilterModal || d.transitionModal.IsVisible() ||
+	return d.findModal.IsVisible() || d.transitionModal.IsVisible() ||
 		d.resolveDefectModal.IsVisible() || d.subtasksModal.IsVisible() ||
 		d.dashboardSelector.IsVisible() || d.sprintScopeModal.IsVisible() ||
-		d.jqlModal.IsVisible() || d.searchModal.IsVisible() || d.viewNameModal.IsVisible() || d.showIssueDetail
+		d.jqlModal.IsVisible() || d.viewNameModal.IsVisible() || d.showIssueDetail
 }
 
 // IsTabLoading reports whether the dashboard is loading or refreshing data.

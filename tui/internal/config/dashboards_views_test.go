@@ -50,6 +50,38 @@ func TestSaveDashboardProfilesPersistsNamedViews(t *testing.T) {
 	}
 }
 
+func TestDashboardProfilesSortByPriority(t *testing.T) {
+	priority := []DashboardProfile{
+		{ID: "created-by-me", Name: "Created by Me", Priority: 2},
+		{ID: "project-issues", Name: "All Issues", Priority: 0},
+		{ID: "assigned-current-sprints", Name: "Assigned to Me", Priority: 1},
+	}
+	result := mergeDashboardProfiles(priority)
+
+	// All three should be present and sorted by priority.
+	wantIDs := []string{"project-issues", "assigned-current-sprints", "created-by-me"}
+	for i, id := range wantIDs {
+		if result[i].ID != id {
+			t.Fatalf("profile[%d] = %q, want %q", i, result[i].ID, id)
+		}
+	}
+}
+
+func TestDashboardProfilesPreserveDefaultOrderWhenNoPriority(t *testing.T) {
+	priority := []DashboardProfile{
+		{ID: "created-by-me", Name: "Created by Me"},
+	}
+	result := mergeDashboardProfiles(priority)
+
+	// Without explicit priority, default order should be preserved.
+	wantIDs := []string{"project-issues", "assigned-current-sprints", "created-by-me"}
+	for i, id := range wantIDs {
+		if result[i].ID != id {
+			t.Fatalf("profile[%d] = %q, want %q", i, result[i].ID, id)
+		}
+	}
+}
+
 func TestSaveDashboardProfilesRejectsMoreThanTenPinned(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "dashboards.json")
 	t.Setenv("JIRA_TUI_DASHBOARDS_FILE", path)
