@@ -15,7 +15,7 @@ func TestIsIssueKey(t *testing.T) {
 		{"PROJ-123", true},
 		{"ABC-DEF-456", true},
 		{"A-1", true},
-		{"proj-123", true},  // case-insensitive key detection
+		{"proj-123", true}, // case-insensitive key detection
 		{"PROJECT 123", false},
 		{"PROJ-abc", false},
 		{"", false},
@@ -143,5 +143,25 @@ func TestFindModalLocalFilterOnNonKeyEnter(t *testing.T) {
 	}
 	if filterCmd.Query != "fix payment" {
 		t.Errorf("Query = %q, want fix payment", filterCmd.Query)
+	}
+}
+
+func TestFindSubstringOnly(t *testing.T) {
+	issue := api.Issue{Summary: "Duplicate payment", Reporter: api.User{DisplayName: "Alice"}}
+	for _, tc := range []struct {
+		query string
+		want  bool
+	}{
+		{"dup", true}, {"DUPLICATE", true}, {"dupe", false}, {"duplciate", false},
+		{"alice", true}, {"alcie", false}, {"", true},
+	} {
+		t.Run(tc.query, func(t *testing.T) {
+			if got := IssueMatchesFind(issue, tc.query); got != tc.want {
+				t.Fatalf("got %v, want %v", got, tc.want)
+			}
+		})
+	}
+	if IssueMatchesFind(api.Issue{Key: "PROJ-123"}, "PROJ-124") {
+		t.Fatal("keys must remain exact")
 	}
 }

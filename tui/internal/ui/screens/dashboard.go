@@ -107,8 +107,8 @@ type Dashboard struct {
 	pendingViewJQL     string
 	pendingViewID      string
 	pendingViewAction  string
-	jqlModal    *widgets.InputModal
-	viewNameModal *widgets.InputModal
+	jqlModal           *widgets.InputModal
+	viewNameModal      *widgets.InputModal
 	sprintScopeModal   *widgets.SprintSelectorModal
 	sprintScopeIDs     []string
 	sprintScope        []api.Sprint
@@ -438,10 +438,6 @@ func (d *Dashboard) loadMoreResults() tea.Cmd {
 	}
 	return nil
 }
-
-
-
-
 
 func (d *Dashboard) submitAdhocQuery(jql string) tea.Cmd {
 	d.adhocJQL = config.ExpandDashboardJQLWithScope(
@@ -900,7 +896,7 @@ func (d *Dashboard) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		d.dashboardSelector.SetWidth(dashboardSelectorWidth(msg.Width))
 		d.sprintScopeModal.SetWidth(msg.Width)
 		d.jqlModal.SetScreenSize(msg.Width, msg.Height)
-			d.viewNameModal.SetScreenSize(msg.Width, msg.Height)
+		d.viewNameModal.SetScreenSize(msg.Width, msg.Height)
 		maxRows := d.getMaxVisibleRows()
 		d.issuesTable.SetPageSize(maxRows)
 		// Update issue detail size if showing
@@ -949,8 +945,8 @@ func (d *Dashboard) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return d, d.viewNameModal.Update(msg)
 		}
 
-		// Handle find modal input (highest priority when open)
-		if d.findModal.IsVisible() {
+		// Route text-editing keys to Find; let dashboard actions pass through.
+		if d.findModal.IsVisible() && d.findModal.HandlesKey(msg) {
 			var cmd tea.Cmd
 			d.findModal, cmd = d.findModal.Update(msg)
 			return d, cmd
@@ -1243,10 +1239,6 @@ func (d *Dashboard) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return d, CmdCreateSubtask(d.apiClient, d.subtasksModal, msg.ParentKey, msg.Summary)
 
 	case widgets.AutocompleteSelectedMsg:
-		if d.assignAutocomplete.IsVisible() == false && d.assignIssueKey != "" {
-			// Forward selections from the subtasks modal.
-			return d, d.subtasksModal.UpdateWithMsg(msg)
-		}
 		if d.assignIssueKey == "" {
 			return d, d.subtasksModal.UpdateWithMsg(msg)
 		}
@@ -1510,6 +1502,7 @@ func (d *Dashboard) refreshCombinedIssuesTable() {
 
 	// Update the shared issue table for the selected dashboard profile.
 	d.issuesTable.SetIssues(combinedIssues)
+	d.issuesTable.SetFindActive(d.findModal.Query() != "")
 	d.issuesTable.SetActive(true)
 }
 

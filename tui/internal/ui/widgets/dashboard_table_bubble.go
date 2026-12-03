@@ -23,6 +23,7 @@ type BubbleDashboardTable struct {
 	cachedIssues []DashboardIssue
 	isActive     bool
 	columnOffset int
+	findActive   bool
 }
 
 // NewBubbleDashboardTable creates a new bubble-table for dashboard.
@@ -73,7 +74,14 @@ func (t *BubbleDashboardTable) rebuildColumns() {
 		WithMaxTotalWidth(t.tableMaxWidth())
 }
 
+func (t *BubbleDashboardTable) SetFindActive(active bool) {
+	t.findActive = active
+}
+
 func (t *BubbleDashboardTable) footerText() string {
+	if t.findActive && len(t.cachedIssues) == 0 {
+		return "No matching issues"
+	}
 	if len(t.cachedIssues) == 0 || t.maxRows <= 0 {
 		return ""
 	}
@@ -85,6 +93,7 @@ func (t *BubbleDashboardTable) footerText() string {
 
 func (t *BubbleDashboardTable) syncRows() {
 	if len(t.cachedIssues) == 0 {
+		t.table = t.table.WithRows(nil)
 		return
 	}
 	now := time.Now()

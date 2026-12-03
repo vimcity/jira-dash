@@ -61,6 +61,7 @@ func (m *FindModal) ShowForKey(key string) {
 // Hide closes the modal.
 func (m *FindModal) Hide() {
 	m.visible = false
+	m.textInput.Blur()
 }
 
 // IsVisible returns whether the modal is open.
@@ -70,12 +71,20 @@ func (m *FindModal) IsVisible() bool {
 
 // Query returns the currently applied search query.
 func (m *FindModal) Query() string {
+	if m == nil {
+		return ""
+	}
 	return m.query
 }
 
 // SetQuery applies a query without closing the modal.
 func (m *FindModal) SetQuery(q string) {
 	m.query = q
+}
+
+// HandlesKey reports whether the modal should consume the key instead of the dashboard.
+func (m *FindModal) HandlesKey(tea.Msg) bool {
+	return true
 }
 
 // Update processes keyboard input for the modal.
@@ -108,25 +117,17 @@ func (m *FindModal) Update(msg tea.Msg) (*FindModal, tea.Cmd) {
 			m.Hide()
 			return m, func() tea.Msg { return ApplyLocalFilterCmd{Query: q} }
 
-		default:
-			// Forward all other keys to the underlying widget (Cmd+Backspace, Ctrl+C/V, etc.)
-			var cmd tea.Cmd
-			m.textInput, cmd = m.textInput.Update(msg)
-			// Live filter: refresh table as you type (modal stays open)
-			q := strings.TrimSpace(m.textInput.Value())
-			if q != "" {
-				m.query = q
-				return m, func() tea.Msg { return LiveFilterCmd{Query: q} }
-			}
-			return m, cmd
 		}
-
-	default:
-		// Non-key messages (clipboard paste etc.)
-		var cmd tea.Cmd
-		m.textInput, cmd = m.textInput.Update(msg)
-		return m, cmd
 	}
+	var cmd tea.Cmd
+	before := m.textInput.Value()
+	m.textInput, cmd = m.textInput.Update(msg)
+	if m.textInput.Value() != before {
+		q := strings.TrimSpace(m.textInput.Value())
+		m.query = q
+		return m, tea.Batch(cmd, func() tea.Msg { return LiveFilterCmd{Query: q} })
+	}
+	return m, cmd
 }
 
 // View renders the modal.
@@ -155,40 +156,25 @@ func IsIssueKey(q string) bool {
 	return issueKeyPattern.MatchString(strings.ToUpper(q))
 }
 
-// IssueMatchesFind reports whether an issue matches the given find query.
-// If the query is a Jira issue key, it only matches by key.
-// Otherwise it does simple case-insensitive substring matching across all row fields.
+// IssueMatchesFind performs case-insensitive substring matching across row fields.
+// Complete Jira keys match exactly.
 func IssueMatchesFind(issue api.Issue, query string) bool {
+	query = strings.ToLower(strings.TrimSpace(query))
 	if query == "" {
 		return true
 	}
-
-	// Jira issue key: match only by key
 	if IsIssueKey(query) {
 		return strings.EqualFold(issue.Key, query)
 	}
-
-	// Full-row text match: check all visible fields
-	lower := strings.ToLower(query)
-	return strings.Contains(strings.ToLower(issue.Key), lower) ||
-		strings.Contains(strings.ToLower(issue.Summary), lower) ||
-		strings.Contains(strings.ToLower(issue.Status.Name), lower) ||
-		strings.Contains(strings.ToLower(issue.IssueType.Name), lower) ||
-		func() bool {
-			if issue.Assignee != nil {
-				return strings.Contains(strings.ToLower(issue.Assignee.DisplayName), lower)
-			}
-			return false
-		}() ||
-		func() bool {
-			return strings.Contains(strings.ToLower(issue.Reporter.DisplayName), lower)
-		}() ||
-		func() bool {
-			for _, label := range issue.Labels {
-				if strings.Contains(strings.ToLower(label), lower) {
-					return true
-				}
-			}
-			return false
-		}()
+	fields := []string{issue.Key, issue.Summary, issue.Status.Name, issue.IssueType.Name, issue.Reporter.DisplayName}
+	if issue.Assignee != nil {
+		fields = append(fields, issue.Assignee.DisplayName)
+	}
+	fields = append(fields, issue.Labels...)
+	for _, field := range fields {
+		if strings.Contains(strings.ToLower(field), query) {
+			return true
+		}
+	}
+	return false
 }
