@@ -13,11 +13,16 @@ tasks:
     cmds:
       - task --list
 
-  run:
-    desc: "Build and run TUI + embedded API"
+  dev:
+    desc: "Build and run TUI with embedded API and per-session debug log"
     cmds:
       - task: build
       - '{{.BIN_DIR}}/jira-tui'
+
+  run:
+    desc: "Alias for dev"
+    cmds:
+      - task: dev
 
   tui:
     desc: "Run TUI binary only (expects .env in repo root)"

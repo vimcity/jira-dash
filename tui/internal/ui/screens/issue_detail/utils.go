@@ -49,3 +49,26 @@ func openInBrowser(url string) tea.Cmd {
 		return nil
 	}
 }
+
+// openFile returns a command to open a local file in Preview (macOS) or the
+// system's default viewer on Linux/Windows.
+func openFile(filePath string) tea.Cmd {
+	return func() tea.Msg {
+		switch runtime.GOOS {
+		case "darwin":
+			cmd := exec.Command("open", "-a", "Preview", filePath)
+			_ = cmd.Start()
+			return nil
+		case "linux":
+			cmd := exec.Command("xdg-open", filePath)
+			_ = cmd.Start()
+			return nil
+		case "windows":
+			cmd := exec.Command("rundll32", "url.dll,FileProtocolHandler", filePath)
+			_ = cmd.Start()
+			return nil
+		default:
+			return nil
+		}
+	}
+}

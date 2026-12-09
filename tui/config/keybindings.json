@@ -30,5 +30,6 @@
   "save_view": "L",
   "rename_view": "M",
   "toggle_pin": "p",
-  "delete_view": "X"
+  "delete_view": "X",
+  "field_actions": {}
 }

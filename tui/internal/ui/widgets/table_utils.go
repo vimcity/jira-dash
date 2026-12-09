@@ -88,19 +88,20 @@ func tableSummaryBaseStyle(highlighted bool) lipgloss.Style {
 	return lipgloss.NewStyle().Foreground(styles.ColorText)
 }
 
-// TableTypeCell returns a type icon cell that inherits row highlight from bubble-table.
-func TableTypeCell(issueType api.IssueType) table.StyledCell {
-	icon, color := issueTypeIconStyle(issueType)
-	return table.NewStyledCell(icon, lipgloss.NewStyle().Foreground(color))
-}
-
-// TableKeyCell returns a key cell that inherits row highlight from bubble-table.
-func TableKeyCell(key string, flagged bool) table.StyledCell {
-	text := key
+// TableKeyCell returns a key cell with a type-colored icon and highlighted key.
+func TableKeyCell(key string, flagged bool, issueType api.IssueType) table.StyledCell {
+	icon, iconColor := issueTypeIconStyle(issueType)
+	keyText := key
 	if flagged {
-		text += " ⚑"
+		keyText += " ⚑"
 	}
-	return table.NewStyledCell(text, lipgloss.NewStyle().Foreground(styles.ColorMauve).Bold(true))
+
+	iconANSI := lipgloss.NewStyle().Foreground(iconColor).Render(icon)
+	iconANSI = strings.ReplaceAll(iconANSI, "\x1b[0m", "\x1b[39m")
+	keyANSI := lipgloss.NewStyle().Foreground(styles.ColorMauve).Bold(true).Render(keyText)
+	keyANSI = strings.ReplaceAll(keyANSI, "\x1b[0m", "\x1b[22;39m")
+
+	return table.NewStyledCell(iconANSI+" "+keyANSI, lipgloss.NewStyle())
 }
 
 // TableStatusCell returns a status cell that inherits row highlight from bubble-table.

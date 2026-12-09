@@ -27,12 +27,8 @@ func (d *IssueDetail) handleEditInput(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 				d.editInputValue = d.editInputValue[:len(d.editInputValue)-1]
 			}
 		default:
-			// Only allow single digits (0-9)
 			if len(msg.String()) == 1 && msg.String() >= "0" && msg.String() <= "9" {
-				// Only allow single digit
-				if len(d.editInputValue) < 1 {
-					d.editInputValue += msg.String()
-				}
+				d.editInputValue += msg.String()
 			}
 		}
 		return d, nil

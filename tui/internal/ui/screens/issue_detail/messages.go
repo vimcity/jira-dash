@@ -31,6 +31,11 @@ type issueUpdatedMsg struct {
 	err   error
 }
 
+type editableFieldsLoadedMsg struct {
+	fields []api.EditableField
+	err    error
+}
+
 type fixVersionsLoadedMsg struct {
 	issueKey string
 	versions []api.Version

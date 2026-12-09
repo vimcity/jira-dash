@@ -1,27 +1,47 @@
 package logging
 
 import (
+	"fmt"
 	"os"
+	"path/filepath"
+	"time"
 )
 
 var logFile *os.File
 
-// InitDebugLog initializes the debug log file
 func InitDebugLog() error {
-	// Debug logging disabled - no-op
-	return nil
-}
-
-// DebugLog writes a debug message to the log file
-func DebugLog(format string, args ...interface{}) {
-	// Debug logging disabled - no-op
-	return
-}
-
-// CloseDebugLog closes the debug log file
-func CloseDebugLog() error {
-	if logFile != nil {
-		return logFile.Close()
+	stateDir := os.Getenv("XDG_STATE_HOME")
+	if stateDir == "" {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return err
+		}
+		stateDir = filepath.Join(home, ".local", "state")
 	}
+	stateDir = filepath.Join(stateDir, "jira-tui")
+	if err := os.MkdirAll(stateDir, 0700); err != nil {
+		return err
+	}
+	file, err := os.OpenFile(filepath.Join(stateDir, "debug.log"), os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0600)
+	if err != nil {
+		return err
+	}
+	logFile = file
+	DebugLog("session started")
 	return nil
+}
+
+func DebugLog(format string, args ...interface{}) {
+	if logFile != nil {
+		_, _ = fmt.Fprintf(logFile, "%s "+format+"\n", append([]interface{}{time.Now().Format(time.RFC3339)}, args...)...)
+	}
+}
+
+func CloseDebugLog() error {
+	if logFile == nil {
+		return nil
+	}
+	err := logFile.Close()
+	logFile = nil
+	return err
 }

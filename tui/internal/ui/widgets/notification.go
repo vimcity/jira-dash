@@ -5,6 +5,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/vimcity/jira-dash/internal/logging"
 	"github.com/vimcity/jira-dash/internal/ui/styles"
 )
 
@@ -37,6 +38,7 @@ func NewNotification() *Notification {
 
 // Show displays a notification with the given message and type
 func (n *Notification) Show(message string, kind NotificationType) tea.Cmd {
+	logging.DebugLog("notification kind=%d message=%q", kind, message)
 	n.message = message
 	n.kind = kind
 	n.visible = true

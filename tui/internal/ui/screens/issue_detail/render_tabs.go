@@ -2,6 +2,7 @@ package issue_detail
 
 import (
 	"fmt"
+	"os"
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
@@ -174,7 +175,8 @@ func (d *IssueDetail) renderSubtasksTab() string {
 	return lipgloss.JoinVertical(lipgloss.Left, lines...)
 }
 
-// renderAttachmentsTab renders the attachments tab with image preview support
+// renderAttachmentsTab renders the attachments tab with cached file links and
+// inline image preview support.
 func (d *IssueDetail) renderAttachmentsTab() string {
 	var lines []string
 
@@ -195,18 +197,19 @@ func (d *IssueDetail) renderAttachmentsTab() string {
 		return lipgloss.JoinVertical(lipgloss.Left, lines...)
 	}
 
+	// Show inline preview if we have one
 	if d.attachmentPreviewLoading {
 		lines = append(lines, styles.Subtle.Render("Loading image preview..."), "")
 	}
 	if len(d.attachmentPreview) > 0 {
 		if isKittyTerminal() {
-			lines = append(lines, styles.Subtle.Render("Preview: "+d.attachmentPreviewName), renderKittyImage(d.attachmentPreview), "")
+			lines = append(lines, renderKittyImage(d.attachmentPreview), "")
 		} else {
-			lines = append(lines, styles.Subtle.Render("Image preview requires a Kitty-compatible terminal."), "")
+			lines = append(lines, styles.Subtle.Render("Preview: image requires Kitty terminal"), "")
 		}
 	}
 
-	// Show attachments
+	// Show attachments as file:// links for Rex
 	for idx, attachment := range attachments {
 		// Format file size
 		var sizeStr string
@@ -228,7 +231,7 @@ func (d *IssueDetail) renderAttachmentsTab() string {
 			icon = "📎 "
 		}
 
-		// Filename with styling
+		// Build the filename + size line
 		filenameStyle := lipgloss.NewStyle().Foreground(styles.ColorTeal).Bold(true)
 		if idx == d.attachmentsCursor {
 			filenameStyle = filenameStyle.Background(styles.ColorMantle).Padding(0, 1)
@@ -242,10 +245,26 @@ func (d *IssueDetail) renderAttachmentsTab() string {
 		)
 		lines = append(lines, line)
 
-		// Show download hint for images
-		if isImage {
-			hint := styles.Subtle.Render("  Press Enter to preview • d to open")
-			lines = append(lines, hint)
+		// Show cached file path if available
+		if cachePath, ok := d.attachmentCachePaths[idx]; ok && fileExists(cachePath) {
+			if idx == d.attachmentsCursor {
+				// Cursor line: highlight the cached path
+				hint := lipgloss.NewStyle().Foreground(styles.ColorMauve).Render(cachePath)
+				lines = append(lines, "   "+hint)
+			} else {
+				lines = append(lines, "   "+styles.Subtle.Render("Cached: "+cachePath))
+			}
+		}
+
+		// Show action hints
+		if idx == d.attachmentsCursor {
+			if isImage {
+				hint := styles.Subtle.Render("  Enter: inline preview • Ctrl+O: Preview • d: browser")
+				lines = append(lines, hint)
+			} else if _, ok := d.attachmentCachePaths[idx]; ok {
+				hint := styles.Subtle.Render("  Ctrl+O: open • d: browser")
+				lines = append(lines, hint)
+			}
 		}
 
 		if idx < len(attachments)-1 {
@@ -254,4 +273,10 @@ func (d *IssueDetail) renderAttachmentsTab() string {
 	}
 
 	return lipgloss.JoinVertical(lipgloss.Left, lines...)
+}
+
+// fileExists checks if a file exists on disk.
+func fileExists(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
 }

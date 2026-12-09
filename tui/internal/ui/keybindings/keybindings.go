@@ -9,39 +9,40 @@ import (
 )
 
 type Bindings struct {
-	Quit              string `json:"quit"`
-	Help              string `json:"help"`
-	ToggleTab         string `json:"toggle_tab"`
-	CopyKey           string `json:"copy_key"`
-	CopyLink          string `json:"copy_link"`
-	CopyTitle         string `json:"copy_title"`
-	CopyDesc          string `json:"copy_description"`
-	NextView          string `json:"next_view"`
-	OpenIssue         string `json:"open_issue"`
-	ViewDetail        string `json:"view_detail"`
-	Subtasks          string `json:"subtasks"`
-	Transition        string `json:"transition"`
-	Refresh           string `json:"refresh"`
-	Filter            string `json:"filter"`
-	ClearFilters      string `json:"clear_filters"`
-	SearchIssue       string `json:"search_issue"`
-	SprintScope       string `json:"sprint_scope"`
-	SprintFilter      string `json:"sprint_filter"`
-	JQL               string `json:"jql"`
-	EditJQL           string `json:"edit_jql"`
-	LoadMore          string `json:"load_more"`
-	Assign            string `json:"assign"`
-	Clone             string `json:"clone"`
-	Flag              string `json:"flag"`
-	CopyIssueKey      string `json:"copy_issue_key"`
-	Sort              string `json:"sort"`
-	ReverseSort       string `json:"reverse_sort"`
-	SearchViews       string `json:"search_views"`
-	ChooseSprintScope string `json:"choose_sprint_scope"`
-	SaveView          string `json:"save_view"`
-	RenameView        string `json:"rename_view"`
-	TogglePin         string `json:"toggle_pin"`
-	DeleteView        string `json:"delete_view"`
+	Quit              string            `json:"quit"`
+	Help              string            `json:"help"`
+	ToggleTab         string            `json:"toggle_tab"`
+	CopyKey           string            `json:"copy_key"`
+	CopyLink          string            `json:"copy_link"`
+	CopyTitle         string            `json:"copy_title"`
+	CopyDesc          string            `json:"copy_description"`
+	NextView          string            `json:"next_view"`
+	OpenIssue         string            `json:"open_issue"`
+	ViewDetail        string            `json:"view_detail"`
+	Subtasks          string            `json:"subtasks"`
+	Transition        string            `json:"transition"`
+	Refresh           string            `json:"refresh"`
+	Filter            string            `json:"filter"`
+	ClearFilters      string            `json:"clear_filters"`
+	SearchIssue       string            `json:"search_issue"`
+	SprintScope       string            `json:"sprint_scope"`
+	SprintFilter      string            `json:"sprint_filter"`
+	JQL               string            `json:"jql"`
+	EditJQL           string            `json:"edit_jql"`
+	LoadMore          string            `json:"load_more"`
+	Assign            string            `json:"assign"`
+	Clone             string            `json:"clone"`
+	Flag              string            `json:"flag"`
+	CopyIssueKey      string            `json:"copy_issue_key"`
+	Sort              string            `json:"sort"`
+	ReverseSort       string            `json:"reverse_sort"`
+	SearchViews       string            `json:"search_views"`
+	ChooseSprintScope string            `json:"choose_sprint_scope"`
+	SaveView          string            `json:"save_view"`
+	RenameView        string            `json:"rename_view"`
+	TogglePin         string            `json:"toggle_pin"`
+	DeleteView        string            `json:"delete_view"`
+	FieldActions      map[string]string `json:"field_actions"`
 }
 
 var current = Bindings{
@@ -52,6 +53,7 @@ var current = Bindings{
 	LoadMore: "n", Assign: "a", Clone: "K", Flag: "F", CopyIssueKey: "c",
 	Sort: "S", ReverseSort: "R", SearchViews: "T", ChooseSprintScope: "P",
 	SaveView: "L", RenameView: "M", TogglePin: "p", DeleteView: "X",
+	FieldActions: map[string]string{},
 }
 
 // Load reads the binding file. Missing files use the checked-in defaults.

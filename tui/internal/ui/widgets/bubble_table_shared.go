@@ -14,7 +14,6 @@ import (
 
 // Shared bubble-table column keys.
 const (
-	tblColType          = "type"
 	tblColKey           = "key"
 	tblColSummary       = "summary"
 	tblColStatus        = "status"
@@ -35,10 +34,10 @@ const (
 	bubbleUpdatedColumnWidth = 7
 	bubbleSummaryMinWidth    = 30
 	bubbleSummaryMaxWidth    = 9999
-	bubbleKeyColumnWidth     = 14
-	bubbleTypeColumnWidth    = 3
-	bubblePointsColumnWidth  = 3
-	bubbleBuildColumnWidth   = 16
+	bubbleKeyColumnWidth     = 17
+
+	bubblePointsColumnWidth = 3
+	bubbleBuildColumnWidth  = 16
 )
 
 type bubbleColumnDef struct {
@@ -99,7 +98,6 @@ func buildBubbleColumnDefs(opts bubbleTableOptions, sortColumn ColumnType, sortD
 		assigneeWidth = 16
 	}
 	columns = append(columns,
-		bubbleColumnDef{tblColType, "T", bubbleTypeColumnWidth, bubbleTypeColumnWidth, 0, lipgloss.NewStyle().Foreground(styles.ColorText), ColIndex},
 		bubbleColumnDef{tblColKey, addSort("KEY", ColKey), bubbleKeyColumnWidth, bubbleKeyColumnWidth, 0, lipgloss.NewStyle().Foreground(styles.ColorMauve).Bold(true), ColKey},
 		bubbleColumnDef{tblColSummary, addSort("SUMMARY", ColSummary), bubbleSummaryMinWidth, bubbleSummaryMaxWidth, bubbleSummaryFlexWeight, lipgloss.NewStyle().Foreground(styles.ColorText), ColSummary},
 		bubbleColumnDef{tblColStatus, addSort("STATUS", ColStatus), bubbleStatusColumnWidth, bubbleStatusColumnWidth, 0, lipgloss.NewStyle().Foreground(styles.ColorText), ColStatus},
@@ -286,8 +284,7 @@ func buildIssueRowDataWithFilter(issue api.Issue, opts bubbleTableOptions, now t
 
 func buildIssueRowData(issue api.Issue, opts bubbleTableOptions, now time.Time, highlighted bool) table.RowData {
 	rowData := table.RowData{
-		tblColType:     TableTypeCell(issue.IssueType),
-		tblColKey:      TableKeyCell(issue.Key, issue.Flagged),
+		tblColKey:      TableKeyCell(issue.Key, issue.Flagged, issue.IssueType),
 		tblColSummary:  formatTableSummary(issue, highlighted),
 		tblColStatus:   TableStatusCell(issue.Status),
 		tblColAssignee: TableAssigneeCell(issue.Assignee),

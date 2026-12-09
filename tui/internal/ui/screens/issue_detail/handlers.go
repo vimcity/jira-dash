@@ -2,11 +2,14 @@ package issue_detail
 
 import (
 	"fmt"
+	"sort"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/vimcity/jira-dash/internal/api"
+	"github.com/vimcity/jira-dash/internal/logging"
 	"github.com/vimcity/jira-dash/internal/ui/helpkeys"
+	"github.com/vimcity/jira-dash/internal/ui/keybindings"
 	"github.com/vimcity/jira-dash/internal/ui/messages"
 	"github.com/vimcity/jira-dash/internal/ui/widgets"
 )
@@ -78,15 +81,23 @@ func (d *IssueDetail) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 
 	case issueUpdatedMsg:
+		d.fieldSaving = false
 		assignmentUpdate := d.pendingAssigneeUpdate
-		if assignmentUpdate {
-			d.pendingAssigneeUpdate = false
-			if msg.err != nil {
-				return d, d.notification.Show("Assign failed: "+msg.err.Error(), widgets.NotificationError)
+		d.pendingAssigneeUpdate = false
+		if msg.err != nil {
+			fieldName := d.pendingFieldName
+			d.pendingFieldName = ""
+			label := "Update failed: "
+			if assignmentUpdate {
+				label = "Assign failed: "
 			}
-			if msg.issue == nil {
-				return d, d.notification.Show("Assign failed: no issue returned", widgets.NotificationError)
+			if fieldName != "" {
+				label = fieldName + " update failed: "
 			}
+			return d, d.notification.Show(label+msg.err.Error(), widgets.NotificationError)
+		}
+		if msg.issue == nil {
+			return d, d.notification.Show("Update failed: no issue returned", widgets.NotificationError)
 		}
 		if msg.err == nil && msg.issue != nil {
 			d.issue = msg.issue
@@ -100,6 +111,9 @@ func (d *IssueDetail) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}}
 			if assignmentUpdate {
 				cmds = append(cmds, d.notification.Show("Issue assigned successfully", widgets.NotificationSuccess))
+			} else if d.pendingFieldName != "" {
+				cmds = append(cmds, d.notification.Show(d.pendingFieldName+" updated", widgets.NotificationSuccess))
+				d.pendingFieldName = ""
 			}
 			return d, tea.Batch(cmds...)
 		}
@@ -310,8 +324,14 @@ func (d *IssueDetail) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			issueKey := d.issue.Key
 			sprintID := msg.Sprint.ID
 			sprintName := msg.Sprint.Name
+			logging.DebugLog("sprint assignment started key=%s sprint_id=%s", issueKey, sprintID)
 			return d, func() tea.Msg {
 				err := d.apiClient.AddIssuesToSprint(sprintID, []string{issueKey})
+				if err != nil {
+					logging.DebugLog("sprint assignment failed key=%s sprint_id=%s error=%q", issueKey, sprintID, err.Error())
+				} else {
+					logging.DebugLog("sprint assignment API succeeded key=%s sprint_id=%s", issueKey, sprintID)
+				}
 				if err != nil {
 					return sprintUpdatedMsg{err: err}
 				}
@@ -329,18 +349,63 @@ func (d *IssueDetail) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return d, nil
 
-	case sprintUpdatedMsg:
-		if msg.err == nil && msg.issue != nil {
-			d.issue = msg.issue
-			// Broadcast to dashboard/issues tables
-			updatedIssue := msg.issue
-			return d, func() tea.Msg {
-				return messages.IssueUpdatedMsg{Issue: updatedIssue}
+	case editableFieldsLoadedMsg:
+		d.fieldsLoading = false
+		if msg.err != nil {
+			d.fieldsVisible = false
+			return d, d.notification.Show("Could not load editable Jira fields: "+msg.err.Error(), widgets.NotificationError)
+		}
+		d.editableFields = msg.fields[:0]
+		for _, field := range msg.fields {
+			if strings.EqualFold(field.Name, "Sprint") || strings.EqualFold(field.ID, "sprint") {
+				continue
+			}
+			d.editableFields = append(d.editableFields, field)
+		}
+		sort.Slice(d.editableFields, func(i, j int) bool { return d.editableFields[i].Name < d.editableFields[j].Name })
+		d.fieldsVisible = true
+		d.fieldsCursor = 0
+		if d.requestedField != "" {
+			requested := d.requestedField
+			d.requestedField = ""
+			for index := range d.editableFields {
+				field := d.editableFields[index]
+				if strings.EqualFold(field.ID, requested) || strings.EqualFold(field.Name, requested) {
+					d.fieldsCursor = index
+					d.selectedField = &d.editableFields[index]
+					d.fieldEditing = true
+					if len(field.AllowedValues) == 0 {
+						value := strings.Trim(string(field.Value), `\"`)
+						d.fieldInput.SetValue(value)
+					}
+					break
+				}
 			}
 		}
 		return d, nil
 
+	case sprintUpdatedMsg:
+		if msg.err != nil {
+			return d, d.notification.Show("Sprint update failed: "+msg.err.Error(), widgets.NotificationError)
+		}
+		if msg.issue == nil {
+			return d, d.notification.Show("Sprint update failed: no issue returned", widgets.NotificationError)
+		}
+		d.issue = msg.issue
+		updatedIssue := msg.issue
+		return d, tea.Batch(
+			func() tea.Msg { return messages.IssueUpdatedMsg{Issue: updatedIssue} },
+			d.notification.Show("Sprint updated successfully", widgets.NotificationSuccess),
+		)
+
 	case widgets.AutocompleteSelectedMsg:
+		if d.fieldEditing && d.selectedField != nil && (d.selectedField.Type == "user" || d.selectedField.Items == "user") {
+			value := interface{}(map[string]string{"name": msg.Username})
+			if d.selectedField.Items == "user" {
+				value = []interface{}{map[string]string{"name": msg.Username}}
+			}
+			return d.saveGenericField(d.selectedField, value)
+		}
 		// User selected an assignee from autocomplete
 		if d.issue != nil && msg.Username != "" {
 			// Update the assignee via API
@@ -351,7 +416,12 @@ func (d *IssueDetail) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return d, nil
 
 	case widgets.AutocompleteCancelledMsg:
-		// User cancelled autocomplete (just close it)
+		if d.fieldEditing && d.selectedField != nil && (d.selectedField.Type == "user" || d.selectedField.Items == "user") {
+			d.fieldEditing = false
+			d.selectedField = nil
+			d.fieldsVisible = true
+			return d, nil
+		}
 		return d, nil
 
 	case linkTypesLoadedMsg:
@@ -411,6 +481,10 @@ func (d *IssueDetail) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.KeyMsg:
 		if d.showShortcutsOverlay {
 			return d.handleShortcutsOverlayKeys(msg)
+		}
+
+		if d.fieldsVisible {
+			return d.handleEditableFieldsKey(msg)
 		}
 
 		// Handle autocomplete widget
@@ -486,6 +560,18 @@ func (d *IssueDetail) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return d, nil
 		}
 
+		// Configured field actions open the generic metadata-driven editor.
+		for field, binding := range keybindings.Current().FieldActions {
+			if msg.String() == binding && d.issue != nil {
+				d.requestedField = field
+				d.fieldsLoading = true
+				return d, func() tea.Msg {
+					fields, err := d.apiClient.GetEditableFields(d.issue.Key)
+					return editableFieldsLoadedMsg{fields: fields, err: err}
+				}
+			}
+		}
+
 		// Normal keybindings
 		switch msg.String() {
 		case "esc":
@@ -525,14 +611,23 @@ func (d *IssueDetail) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				d.editMode = "title"
 				return d, d.titleEditor.Focus()
 			}
-		case "P":
-			// Edit story points (Shift+P)
+		case "g":
 			if d.issue != nil {
-				d.editMode = "points"
-				if d.issue.StoryPoints != nil {
-					d.editInputValue = fmt.Sprintf("%d", *d.issue.StoryPoints)
-				} else {
-					d.editInputValue = ""
+				d.fieldsVisible = true
+				d.fieldsLoading = true
+				return d, func() tea.Msg {
+					fields, err := d.apiClient.GetEditableFields(d.issue.Key)
+					return editableFieldsLoadedMsg{fields: fields, err: err}
+				}
+			}
+		case "P":
+			if d.issue != nil {
+				d.requestedField = "Story Points"
+				d.fieldsVisible = true
+				d.fieldsLoading = true
+				return d, func() tea.Msg {
+					fields, err := d.apiClient.GetEditableFields(d.issue.Key)
+					return editableFieldsLoadedMsg{fields: fields, err: err}
 				}
 			}
 		case "e":
@@ -644,6 +739,13 @@ func (d *IssueDetail) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			d.activeTab = "linked"
 		case "3":
 			d.activeTab = "attachments"
+		case "ctrl+o":
+			// Open cached attachment in Preview
+			if d.activeTab == "attachments" && d.issue != nil && len(d.issue.Attachments) > 0 {
+				if cachePath, ok := d.attachmentCachePaths[d.attachmentsCursor]; ok && fileExists(cachePath) {
+					return d, openFile(cachePath)
+				}
+			}
 		case "right", "tab":
 			// Cycle to next tab
 			switch d.activeTab {

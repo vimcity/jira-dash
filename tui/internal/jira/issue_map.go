@@ -21,6 +21,12 @@ func (client *Client) MapIssue(data []byte) (*api.Issue, error) {
 		ID     string                 `json:"id"`
 		Fields map[string]interface{} `json:"fields"`
 	}
+	var rawDoc struct {
+		Fields map[string]json.RawMessage `json:"fields"`
+	}
+	if err := json.Unmarshal(data, &rawDoc); err != nil {
+		return nil, err
+	}
 	if err := json.Unmarshal(data, &doc); err != nil {
 		return nil, err
 	}
@@ -31,6 +37,7 @@ func (client *Client) MapIssue(data []byte) (*api.Issue, error) {
 
 	sprintID, sprintName := client.extractSprint(f)
 
+	_ = client.StoryPointsFieldID()
 	spField, points := client.extractStoryPoints(f)
 
 	subtasks := extractSubtaskKeys(f)
@@ -94,9 +101,20 @@ func (client *Client) MapIssue(data []byte) (*api.Issue, error) {
 		Subtasks:        subtasks,
 		LinkedIssues:    linked,
 		Attachments:     attachments,
+		CustomFields:    customFieldValues(rawDoc.Fields),
 	}
 	_ = spField // field id remembered in extractStoryPoints
 	return issue, nil
+}
+
+func customFieldValues(fields map[string]json.RawMessage) map[string]json.RawMessage {
+	values := make(map[string]json.RawMessage)
+	for key, value := range fields {
+		if strings.HasPrefix(key, "customfield_") && string(value) != "null" {
+			values[key] = value
+		}
+	}
+	return values
 }
 
 func (client *Client) extractFlagged(f map[string]interface{}) bool {
@@ -267,7 +285,11 @@ func extractIssueType(f map[string]interface{}) api.IssueType {
 }
 
 func (client *Client) extractSprint(f map[string]interface{}) (id, name string) {
-	candidates := []string{client.cfg.JiraSprintField}
+	fieldID, err := client.fieldID(client.cfg.JiraSprintField, "Sprint")
+	if err != nil || fieldID == "" {
+		return "", ""
+	}
+	candidates := []string{fieldID}
 	for _, key := range candidates {
 		v, ok := f[key]
 		if !ok || v == nil {
@@ -339,14 +361,23 @@ func (client *Client) extractStoryPoints(f map[string]interface{}) (fieldID stri
 // StoryPointsFieldID returns the resolved custom field id for writes.
 func (client *Client) StoryPointsFieldID() string {
 	client.mutex.Lock()
-	defer client.mutex.Unlock()
-	if client.cfg.JiraStoryPointsField != "" {
-		return client.cfg.JiraStoryPointsField
+	configured := client.cfg.JiraStoryPointsField
+	cached := client.storyPointsField
+	client.mutex.Unlock()
+	if configured != "" {
+		return configured
 	}
-	if client.storyPointsField != "" {
-		return client.storyPointsField
+	if cached != "" {
+		return cached
 	}
-	return ""
+	id, err := client.lookupFieldIDByName("Story Points")
+	if err != nil {
+		return ""
+	}
+	client.mutex.Lock()
+	client.storyPointsField = id
+	client.mutex.Unlock()
+	return id
 }
 
 // EpicLinkFieldID returns the custom field id for epic link writes.

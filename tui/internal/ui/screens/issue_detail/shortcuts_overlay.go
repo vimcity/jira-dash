@@ -33,6 +33,7 @@ func (d *IssueDetail) shortcutHelpLines() []string {
 		"  i           Epic link",
 		"  S           Sprint",
 		"  m           Status (transition)",
+		"  g           Editable-fields menu (search + edit any field)",
 		"  s           Open subtasks menu",
 		"  j k / ↑ ↓   Scroll body",
 		"",

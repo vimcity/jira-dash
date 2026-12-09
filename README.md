@@ -100,8 +100,9 @@ customized in `config/transition-forms.json.example`.
 Defaults live in `tui/config/keybindings.json`. Override them with a JSON file at
 `$XDG_CONFIG_HOME/jira-tui/keybindings.json`, or set
 `JIRA_TUI_KEYBINDINGS_FILE` to an explicit path. View actions (`save_view`, `rename_view`, `toggle_pin`),
-refresh, filtering, and sorting keys can be remapped there too. Modal/editor navigation retains its
-context-specific Vim-style keys.
+refresh, filtering, and sorting keys can be remapped there too. `field_actions` maps a Jira field ID or
+exact name to a key (for example, `{"Story Points":"P"}`). Press `g` in issue details to browse fields
+Jira permits editing on that issue. Modal/editor navigation retains its context-specific Vim-style keys.
 
 On the shared issue table: `c` copies the key, `C` the URL, `y` the summary/title, and `D` the description.
 Use `P` for sprint scope selection and `J` for an ad-hoc JQL view.

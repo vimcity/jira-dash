@@ -11,7 +11,9 @@ import (
 	"github.com/vimcity/jira-dash/internal/ui/styles"
 )
 
-var jiraMacroTagRe = regexp.MustCompile(`(?i)\{(?:color(?::[^}]*)?|noformat|quote|panel(?::[^}]*)?|status(?::[^}]*)?|column(?::[^}]*)?|section(?::[^}]*)?|info(?::[^}]*)?|warning(?::[^}]*)?|note(?::[^}]*)?)\}`)
+var jiraMacroTagRe = regexp.MustCompile(`(?i)\{(?:color(?::[^}]*)?|quote|panel(?::[^}]*)?|status(?::[^}]*)?|column(?::[^}]*)?|section(?::[^}]*)?|info(?::[^}]*)?|warning(?::[^}]*)?|note(?::[^}]*)?)\}`)
+var jiraCodeMacroTagRe = regexp.MustCompile(`(?i)\{(?:code(?::[^}]*)?|noformat)\}`)
+var repeatedBlankLinesRe = regexp.MustCompile(`\n{3,}`)
 
 // formatTimeAgo formats a time as a relative string ("2h ago", "3d ago", etc.)
 func formatTimeAgo(t time.Time) string {
@@ -60,6 +62,29 @@ func normalizeJiraText(text string) string {
 }
 
 // wordWrap wraps plain text to fit within maxWidth terminal columns.
+func wrapCodeLine(line string, maxWidth int) []string {
+	if maxWidth <= 0 {
+		return []string{line}
+	}
+	var wrapped []string
+	var current strings.Builder
+	width := 0
+	for _, r := range line {
+		runeWidth := runewidth.RuneWidth(r)
+		if width+runeWidth > maxWidth && current.Len() > 0 {
+			wrapped = append(wrapped, current.String())
+			current.Reset()
+			width = 0
+		}
+		current.WriteRune(r)
+		width += runeWidth
+	}
+	if current.Len() > 0 || len(wrapped) == 0 {
+		wrapped = append(wrapped, current.String())
+	}
+	return wrapped
+}
+
 func wordWrap(text string, maxWidth int) string {
 	if maxWidth <= 0 {
 		return text
@@ -69,6 +94,30 @@ func wordWrap(text string, maxWidth int) string {
 	var currentLine string
 
 	for _, word := range strings.Fields(text) {
+		// Hard-break words longer than maxWidth
+		for runewidth.StringWidth(word) > maxWidth {
+			if currentLine != "" {
+				result = append(result, currentLine)
+				currentLine = ""
+			}
+			// Break the word at maxWidth
+			breakIdx := 0
+			width := 0
+			for i, r := range word {
+				rw := runewidth.RuneWidth(r)
+				if width+rw > maxWidth {
+					breakIdx = i
+					break
+				}
+				width += rw
+			}
+			if breakIdx == 0 {
+				breakIdx = 1
+			}
+			result = append(result, word[:breakIdx])
+			word = word[breakIdx:]
+		}
+
 		wordWidth := runewidth.StringWidth(word)
 		lineWidth := runewidth.StringWidth(currentLine)
 		sep := 0
@@ -116,6 +165,12 @@ func wrapAndFormat(text, prefix, continuationPrefix string, maxWidth int) []stri
 // Supports: newlines, bold, italic, code blocks, bullet lists, headings
 func renderFormattedText(text string, maxWidth int) []string {
 	text = normalizeJiraText(text)
+	// Jira may place code macro markers beside their content. Normalize the
+	// markers into line boundaries so opening and closing tags are both seen.
+	text = inlineNoformatRe.ReplaceAllString(text, "`$1`")
+	text = inlineCodeRe.ReplaceAllString(text, "`$1`")
+	text = jiraCodeMacroTagRe.ReplaceAllString(text, "\n{code}\n")
+	text = repeatedBlankLinesRe.ReplaceAllString(text, "\n\n")
 
 	var result []string
 	rawLines := strings.Split(text, "\n")
@@ -127,27 +182,24 @@ func renderFormattedText(text string, maxWidth int) []string {
 
 	inCodeBlock := false
 	for _, line := range rawLines {
-		if strings.Contains(line, "{code}") {
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "{code}" {
 			inCodeBlock = !inCodeBlock
 			continue
 		}
 
 		if inCodeBlock {
-			displayLine := line
-			runes := []rune(displayLine)
-			maxRunes := maxWidth - 9
-			if maxRunes < 1 {
-				maxRunes = 1
+			codeWidth := maxWidth - 6
+			if codeWidth < 1 {
+				codeWidth = 1
 			}
-			if len(runes) > maxRunes {
-				displayLine = string(runes[:maxRunes]) + "..."
+			for _, displayLine := range wrapCodeLine(line, codeWidth) {
+				codeLine := codeBlockBorderStyle.Render("  │ ") + codeStyle.Render(displayLine)
+				result = append(result, codeLine)
 			}
-			codeLine := codeBlockBorderStyle.Render("  │ ") + codeStyle.Render(displayLine)
-			result = append(result, codeLine)
 			continue
 		}
 
-		trimmed := strings.TrimSpace(line)
 		if trimmed == "" {
 			result = append(result, "")
 			continue
@@ -212,13 +264,23 @@ func renderFormattedText(text string, maxWidth int) []string {
 	return result
 }
 
+var inlineNoformatRe = regexp.MustCompile(`\{noformat\}(.*?)\{noformat\}`)
+var inlineCodeRe = regexp.MustCompile(`\{code\}(.*?)\{code\}`)
+
 // applyInlineFormatting applies Jira/Markdown inline formatting
 // Supports: *bold*, _italic_, {{monospace}}, `code`
 func applyInlineFormatting(text string) string {
+	// Convert inline {noformat}content{noformat} and {code}content{code} to backtick code
+	text = inlineNoformatRe.ReplaceAllString(text, "`$1`")
+	text = inlineCodeRe.ReplaceAllString(text, "`$1`")
+	// Strip any orphaned markers that remain
+	text = strings.ReplaceAll(text, "{noformat}", "")
+	text = strings.ReplaceAll(text, "{code}", "")
 	text = strings.ReplaceAll(text, "{*}", "**")
 	text = jiraBoldToMarkdown(text)
 	text = strings.ReplaceAll(text, "{{", "`")
 	text = strings.ReplaceAll(text, "}}", "`")
+	text = jiraUnderlineToBold(text)
 
 	result := strings.Builder{}
 	i := 0
@@ -284,6 +346,30 @@ func jiraBoldToMarkdown(text string) string {
 			if end != -1 {
 				inner := text[i+1 : i+1+end]
 				if inner != "" && !strings.Contains(inner, "*") {
+					result.WriteString("**")
+					result.WriteString(inner)
+					result.WriteString("**")
+					i = i + 1 + end + 1
+					continue
+				}
+			}
+		}
+		result.WriteByte(text[i])
+		i++
+	}
+	return result.String()
+}
+
+// jiraUnderlineToBold converts Jira underline syntax (+text+) to **text** (bold).
+func jiraUnderlineToBold(text string) string {
+	var result strings.Builder
+	i := 0
+	for i < len(text) {
+		if text[i] == '+' {
+			end := strings.IndexByte(text[i+1:], '+')
+			if end != -1 && end > 0 {
+				inner := text[i+1 : i+1+end]
+				if inner != "" && !strings.ContainsAny(inner, "\n") {
 					result.WriteString("**")
 					result.WriteString(inner)
 					result.WriteString("**")

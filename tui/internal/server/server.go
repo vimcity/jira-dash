@@ -153,6 +153,62 @@ func New(jc *jira.Client, cfg *config.Config) http.Handler {
 	})
 
 	// --- Single issue ---
+	mux.HandleFunc("GET /api/issues/{key}/editable-fields", func(w http.ResponseWriter, r *http.Request) {
+		key := r.PathValue("key")
+		fields, err := jc.EditableFields(key)
+		if err != nil {
+			writeErr(w, http.StatusBadGateway, err)
+			return
+		}
+		issue, err := jc.GetIssue(key)
+		if err != nil {
+			writeErr(w, http.StatusBadGateway, err)
+			return
+		}
+		for i := range fields {
+			fields[i].Value = issue.CustomFields[fields[i].ID]
+		}
+		writeJSON(w, http.StatusOK, fields)
+	})
+
+	mux.HandleFunc("PUT /api/issues/{key}/fields/{fieldID}", func(w http.ResponseWriter, r *http.Request) {
+		key, fieldID := r.PathValue("key"), r.PathValue("fieldID")
+		editable, err := jc.EditableFields(key)
+		if err != nil {
+			writeErr(w, http.StatusBadGateway, err)
+			return
+		}
+		allowed := false
+		for _, field := range editable {
+			if field.ID == fieldID {
+				allowed = true
+				break
+			}
+		}
+		if !allowed {
+			writeErr(w, http.StatusBadRequest, fmt.Errorf("field %q is not editable for issue %s", fieldID, key))
+			return
+		}
+		var request struct {
+			Value json.RawMessage `json:"value"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&request); err != nil || len(request.Value) == 0 {
+			writeErr(w, http.StatusBadRequest, fmt.Errorf("field value is required"))
+			return
+		}
+		var value interface{}
+		if err := json.Unmarshal(request.Value, &value); err != nil {
+			writeErr(w, http.StatusBadRequest, err)
+			return
+		}
+		issue, err := jc.UpdateIssue(key, map[string]interface{}{fieldID: value})
+		if err != nil {
+			writeErr(w, http.StatusBadGateway, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, issue)
+	})
+
 	mux.HandleFunc("GET /api/issues/{key}", func(w http.ResponseWriter, r *http.Request) {
 		key := r.PathValue("key")
 		if strings.Contains(key, "/") {

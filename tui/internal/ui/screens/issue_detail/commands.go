@@ -6,6 +6,8 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/vimcity/jira-dash/internal/api"
+	"github.com/vimcity/jira-dash/internal/cache"
+	"github.com/vimcity/jira-dash/internal/logging"
 	"github.com/vimcity/jira-dash/internal/ui/messages"
 )
 
@@ -19,10 +21,16 @@ func (d *IssueDetail) loadIssue(issueKey string) tea.Cmd {
 	}
 }
 
-// loadComments loads comments for an issue
+// loadAttachmentPreview downloads and caches an attachment, then returns the
+// raw data for inline rendering.
 func (d *IssueDetail) loadAttachmentPreview(attachment api.Attachment) tea.Cmd {
 	return func() tea.Msg {
 		data, err := d.apiClient.DownloadAttachment(attachment.ContentURL)
+		if err == nil {
+			hash := cache.Hash(data)
+			d.attachmentCachePaths[d.attachmentsCursor] = d.attachmentCache.Path(hash, attachment.MimeType)
+			_ = d.attachmentCache.Store(hash, attachment.MimeType, data)
+		}
 		return attachmentPreviewLoadedMsg{name: attachment.Filename, data: data, err: err}
 	}
 }
@@ -44,6 +52,7 @@ func (d *IssueDetail) addComment(issueKey, comment string) tea.Cmd {
 
 // updateIssueField updates a specific field of an issue
 func (d *IssueDetail) updateIssueField(issueKey, field, value string) tea.Cmd {
+	logging.DebugLog("issue update started key=%s field=%s", issueKey, field)
 	return func() tea.Msg {
 		var issue *api.Issue
 		var err error
@@ -75,6 +84,11 @@ func (d *IssueDetail) updateIssueField(issueKey, field, value string) tea.Cmd {
 			err = fmt.Errorf("updating %s is not yet implemented", field)
 		}
 
+		if err != nil {
+			logging.DebugLog("issue update failed key=%s field=%s error=%q", issueKey, field, err.Error())
+		} else {
+			logging.DebugLog("issue update succeeded key=%s field=%s", issueKey, field)
+		}
 		return issueUpdatedMsg{issue: issue, err: err}
 	}
 }

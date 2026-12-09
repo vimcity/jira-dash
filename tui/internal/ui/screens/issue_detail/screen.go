@@ -6,6 +6,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/vimcity/jira-dash/internal/api"
+	"github.com/vimcity/jira-dash/internal/cache"
 	"github.com/vimcity/jira-dash/internal/ui/styles"
 	"github.com/vimcity/jira-dash/internal/ui/widgets"
 )
@@ -50,6 +51,8 @@ type IssueDetail struct {
 	attachmentPreview        []byte
 	attachmentPreviewName    string
 	attachmentPreviewLoading bool
+	attachmentCache          *cache.AttachmentCache
+	attachmentCachePaths     map[int]string // attachment index → cache file path
 
 	// Subtasks modal
 	subtasksModal *widgets.SubtasksModal
@@ -71,6 +74,21 @@ type IssueDetail struct {
 
 	// Epic link modal (Epic Link field)
 	epicModal *widgets.EpicModal
+
+	// Dynamic Jira field editor
+	editableFields       []api.EditableField
+	fieldsLoading        bool
+	fieldsVisible        bool
+	fieldsCursor         int
+	fieldSearch          string
+	fieldEditing         bool
+	fieldOptionCursor    int
+	fieldSelectedOptions map[string]bool
+	fieldInput           *widgets.TextInput
+	selectedField        *api.EditableField
+	requestedField       string
+	pendingFieldName     string
+	fieldSaving          bool
 
 	// Autocomplete widget for assignee selection
 	autocomplete          *widgets.Autocomplete
@@ -134,6 +152,7 @@ func NewIssueDetailWithClient(apiClient *api.Client) *IssueDetail {
 	// Create comment input (multi-line with Ctrl+S to submit)
 	commentInput := widgets.NewTextInput(widgets.MultiLine, "Enter comment...")
 	commentInput.SetHeight(5)
+	fieldInput := widgets.NewTextInput(widgets.SingleLine, "Enter field value...")
 
 	// Create subtask input (single-line with Enter to submit)
 	subtaskInput := widgets.NewTextInput(widgets.SingleLine, "Enter subtask summary...")
@@ -147,25 +166,28 @@ func NewIssueDetailWithClient(apiClient *api.Client) *IssueDetail {
 	linkTypePicker.SetWidth(50)
 
 	return &IssueDetail{
-		apiClient:          apiClient,
-		loading:            true,
-		spinner:            s,
-		activeTab:          "details",
-		subtasksModal:      widgets.NewSubtasksModalWithClient(apiClient),
-		transitionModal:    widgets.NewTransitionModalWithClient(apiClient),
-		fixVersionsModal:   widgets.NewFixVersionsModalWithClient(apiClient),
-		labelsModal:        widgets.NewLabelsModalWithClient(apiClient),
-		componentsModal:    widgets.NewComponentsModalWithClient(apiClient),
-		sprintModal:        widgets.NewSprintSelectorModalWithClient(apiClient, nil),
-		epicModal:          widgets.NewEpicModalWithClient(apiClient),
-		autocomplete:       widgets.NewAutocomplete(apiClient),
-		notification:       widgets.NewNotification(),
-		descriptionEditor:  ta,
-		titleEditor:        titleInput,
-		commentInput:       commentInput,
-		subtaskCreateInput: subtaskInput,
-		linkInput:          linkInput,
-		linkTypePicker:     linkTypePicker,
+		apiClient:            apiClient,
+		loading:              true,
+		spinner:              s,
+		activeTab:            "details",
+		attachmentCache:      cache.New(""),
+		attachmentCachePaths: make(map[int]string),
+		subtasksModal:        widgets.NewSubtasksModalWithClient(apiClient),
+		transitionModal:      widgets.NewTransitionModalWithClient(apiClient),
+		fixVersionsModal:     widgets.NewFixVersionsModalWithClient(apiClient),
+		labelsModal:          widgets.NewLabelsModalWithClient(apiClient),
+		componentsModal:      widgets.NewComponentsModalWithClient(apiClient),
+		sprintModal:          widgets.NewSprintSelectorModalWithClient(apiClient, nil),
+		epicModal:            widgets.NewEpicModalWithClient(apiClient),
+		autocomplete:         widgets.NewAutocomplete(apiClient),
+		notification:         widgets.NewNotification(),
+		descriptionEditor:    ta,
+		titleEditor:          titleInput,
+		commentInput:         commentInput,
+		fieldInput:           fieldInput,
+		subtaskCreateInput:   subtaskInput,
+		linkInput:            linkInput,
+		linkTypePicker:       linkTypePicker,
 	}
 }
 
@@ -194,6 +216,7 @@ func (d *IssueDetail) prepareIssueLoad(issueKey string) tea.Cmd {
 	d.attachmentPreview = nil
 	d.attachmentPreviewName = ""
 	d.attachmentPreviewLoading = false
+	d.attachmentCachePaths = make(map[int]string)
 	d.scrollOffset = 0   // Reset scroll position
 	d.wantsClose = false // Reset close flag when loading new issue
 	d.activeTab = "details"

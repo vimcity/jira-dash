@@ -64,7 +64,14 @@ func (d *IssueDetail) View() string {
 	if d.issue.Flagged {
 		issueKey += " " + lipgloss.NewStyle().Foreground(styles.ColorRed).Bold(true).Render("⚑")
 	}
-	issueHeader := issueKey + "  " + typeBadge + "\n" + d.renderTabHeader() + "\n\n"
+	issueHeader := issueKey + "  " + typeBadge + "\n" + d.renderTabHeader() + "\n"
+	if d.notification != nil && d.notification.IsVisible() {
+		issueHeader += d.notification.View() + "\n"
+	}
+	if d.fieldSaving {
+		issueHeader += d.spinner.View() + " Saving Jira field…\n"
+	}
+	issueHeader += "\n"
 
 	// Show comment input modal if active
 	if d.showCommentInput {
@@ -72,6 +79,11 @@ func (d *IssueDetail) View() string {
 		modalOverlay := lipgloss.Place(d.width, d.height, lipgloss.Center, lipgloss.Center, d.renderCommentInputModal())
 		baseContent += "\n" + modalOverlay
 		return baseContent
+	}
+
+	if d.fieldsVisible {
+		modal := lipgloss.Place(d.width, d.height, lipgloss.Center, lipgloss.Center, d.renderEditableFields())
+		return issueHeader + tabContent + "\n" + modal
 	}
 
 	// Show autocomplete modal if active
@@ -156,13 +168,7 @@ func (d *IssueDetail) View() string {
 	scrolledContent := strings.Join(visibleLines, "\n")
 
 	// Build final content with tab header
-	finalContent := issueHeader + scrolledContent
-	if d.notification != nil && d.notification.IsVisible() {
-		notificationView := d.notification.View()
-		finalContent = lipgloss.Place(d.width, 1, lipgloss.Center, lipgloss.Top, notificationView) + "\n\n" + finalContent
-	}
-
-	return finalContent
+	return issueHeader + scrolledContent
 }
 
 func (d *IssueDetail) renderDetailsTab() string {

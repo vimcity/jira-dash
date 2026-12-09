@@ -243,6 +243,7 @@ func helpSections(scope HelpScope) []ShortcutSection {
 		{Key: "a", Desc: "Edit assignee", Tags: []string{"assign", "assignee"}},
 		{Key: "l", Desc: "Edit labels or create link on Linked tab", Tags: []string{"labels", "link"}},
 		{Key: "f / C / S / i", Desc: "Edit fix versions / components / sprint / epic link", Tags: []string{"versions", "components", "sprint", "epic"}},
+		{Key: "g", Desc: "Open the editable-fields menu (search and edit any Jira field)", Tags: []string{"fields", "edit", "menu"}},
 		{Key: "m", Desc: "Change status", Tags: []string{"status", "transition"}},
 		{Key: "s", Desc: "Open subtasks menu", Tags: []string{"subtask", "subtasks"}},
 		{Key: "d", Desc: "Remove selected linked issue", Tags: []string{"delete", "linked"}},
