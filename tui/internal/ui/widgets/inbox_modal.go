@@ -16,25 +16,26 @@ import (
 // issues) with per-item read state. Read actions write straight back to the
 // shared cache so the Rex inbox menu stays in sync.
 type InboxModal struct {
-	visible      bool
-	width        int
-	height       int
-	cursor       int
-	scroll       int
-	inbox        *notify.Inbox
-	index        *notify.Index
-	searching    bool
-	query        string
-	results      []notify.IndexIssue
-	resultCursor int
-	loadErr      string
-	statusMsg    string
-	OnOpen       func(issueKey, eventID string) tea.Cmd
-	OnRefresh    func() tea.Cmd
-	now          func() time.Time
-	dirOverride  string
-	loadedAtText string
-	lastInner    int // content width from the last View; row heights need it pre-render
+	visible        bool
+	width          int
+	height         int
+	cursor         int
+	scroll         int
+	inbox          *notify.Inbox
+	index          *notify.Index
+	searching      bool
+	query          string
+	results        []notify.IndexIssue
+	resultCursor   int
+	loadErr        string
+	statusMsg      string
+	OnOpen         func(issueKey, eventID string) tea.Cmd
+	OnRefresh      func() tea.Cmd
+	OnInboxChanged func(unread int) // fires after read-state changes persist
+	now            func() time.Time
+	dirOverride    string
+	loadedAtText   string
+	lastInner      int // content width from the last View; row heights need it pre-render
 }
 
 // NewInboxModal creates an inbox modal.
@@ -254,6 +255,9 @@ func (m *InboxModal) persist() {
 	}
 	if err := notify.SaveInbox(dir, m.inbox); err != nil {
 		m.loadErr = err.Error()
+	}
+	if m.OnInboxChanged != nil {
+		m.OnInboxChanged(notify.UnreadCount(m.inbox))
 	}
 }
 

@@ -229,6 +229,7 @@ func NewDashboardWithClient(client *api.Client) *Dashboard {
 		return d.issueDetail.LoadIssue(key)
 	}
 	d.inboxModal.OnRefresh = d.refreshInboxCmd
+	d.inboxModal.OnInboxChanged = func(unread int) { d.inboxUnread = unread }
 	d.jqlModal = widgets.NewInputModal(widgets.InputModalConfig{
 		Title:            "JQL",
 		BorderColor:      styles.ColorBlue,
