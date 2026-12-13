@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/vimcity/jira-dash/internal/config"
@@ -17,6 +18,19 @@ import (
 
 func main() {
 	config.LoadDotEnv()
+
+	// Deep link: jira-tui --open ABC-123 starts directly on that issue.
+	openIssue := os.Getenv("JIRA_TUI_OPEN_ISSUE")
+	for i, arg := range os.Args[1:] {
+		if arg == "--open" && i+2 <= len(os.Args)-1 {
+			openIssue = os.Args[i+2]
+		} else if strings.HasPrefix(arg, "--open=") {
+			openIssue = strings.TrimPrefix(arg, "--open=")
+		}
+	}
+	if openIssue = strings.TrimSpace(openIssue); openIssue != "" {
+		_ = os.Setenv("JIRA_TUI_OPEN_ISSUE", openIssue)
+	}
 
 	if err := logging.InitDebugLog(); err != nil {
 		fmt.Printf("Warning: failed to initialize debug log: %v\n", err)

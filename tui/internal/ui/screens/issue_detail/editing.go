@@ -4,13 +4,40 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 )
 
+// cancelEdit closes the active editor without saving, resetting its state.
+func (d *IssueDetail) cancelEdit() {
+	switch d.editMode {
+	case "title":
+		d.titleEditor.Reset()
+	case "description":
+		d.descriptionEditor.Blur()
+	}
+	d.editMode = ""
+	d.editInputValue = ""
+	d.confirmDiscardEdit = false
+}
+
+// handleDiscardConfirm handles y/n/esc input on the "discard edit?" dialog
+// shown when the user presses Esc while editing.
+func (d *IssueDetail) handleDiscardConfirm(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	switch msg.String() {
+	case "y", "Y":
+		d.cancelEdit()
+		return d, nil
+	case "n", "N", "esc":
+		// Keep editing; dismiss the dialog.
+		d.confirmDiscardEdit = false
+		return d, nil
+	}
+	return d, nil
+}
+
 func (d *IssueDetail) handleEditInput(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	// For points edit, use single digit number input only
 	if d.editMode == "points" {
 		switch msg.String() {
 		case "esc":
-			d.editMode = ""
-			d.editInputValue = ""
+			d.confirmDiscardEdit = true
 			return d, nil
 		case "enter":
 			// Enter saves points
@@ -38,8 +65,7 @@ func (d *IssueDetail) handleEditInput(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	if d.editMode == "title" {
 		switch msg.String() {
 		case "esc":
-			d.editMode = ""
-			d.titleEditor.Reset()
+			d.confirmDiscardEdit = true
 			return d, nil
 		case "enter":
 			// Enter saves title
@@ -65,8 +91,7 @@ func (d *IssueDetail) handleEditInput(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	if d.editMode == "description" {
 		switch msg.String() {
 		case "esc":
-			d.editMode = ""
-			d.descriptionEditor.Blur()
+			d.confirmDiscardEdit = true
 			return d, nil
 		case "ctrl+s":
 			// Ctrl+S saves description
@@ -102,8 +127,7 @@ func (d *IssueDetail) handleEditInput(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	// For other fields (assignee, labels), use single-line input
 	switch msg.String() {
 	case "esc":
-		d.editMode = ""
-		d.editInputValue = ""
+		d.confirmDiscardEdit = true
 		return d, nil
 	case "enter":
 		if d.issue != nil && d.editInputValue != "" {

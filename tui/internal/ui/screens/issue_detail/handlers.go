@@ -14,6 +14,20 @@ import (
 	"github.com/vimcity/jira-dash/internal/ui/widgets"
 )
 
+// halfPageScrollStep returns roughly half the visible body height, used by
+// ctrl+d / ctrl+u. Mirrors the layout math in View (3 header + 2 footer lines).
+func (d *IssueDetail) halfPageScrollStep() int {
+	available := d.height - 5
+	if available < 5 {
+		available = 5
+	}
+	step := available / 2
+	if step < 1 {
+		step = 1
+	}
+	return step
+}
+
 func (d *IssueDetail) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case widgets.SelectItemCmd:
@@ -539,6 +553,11 @@ func (d *IssueDetail) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return d.handleSubtaskInput(msg)
 		}
 
+		// Handle discard-edit confirmation dialog (shown on Esc while editing)
+		if d.confirmDiscardEdit {
+			return d.handleDiscardConfirm(msg)
+		}
+
 		// Handle edit mode input
 		if d.editMode != "" {
 			return d.handleEditInput(msg)
@@ -783,6 +802,18 @@ func (d *IssueDetail) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return d, d.unlinkIssues(d.issue.Key, link.LinkedIssueKey)
 			}
 
+		case "ctrl+d", "ctrl+u":
+			// Half-page scroll (vim-style); only meaningful for the scrollable body
+			d.focusCommentID = "" // manual scroll releases the inbox focus highlight
+			step := d.halfPageScrollStep()
+			if msg.String() == "ctrl+d" {
+				d.scrollOffset += step
+			} else {
+				d.scrollOffset -= step
+				if d.scrollOffset < 0 {
+					d.scrollOffset = 0
+				}
+			}
 		case "up", "k":
 			// Navigation in lists or scroll in details tab
 			if d.activeTab == "linked" && len(d.linkedIssuesData) > 0 {
@@ -795,6 +826,7 @@ func (d *IssueDetail) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				}
 			} else {
 				// Scroll up by 3 lines
+				d.focusCommentID = ""
 				d.scrollOffset -= 3
 				if d.scrollOffset < 0 {
 					d.scrollOffset = 0
@@ -817,6 +849,7 @@ func (d *IssueDetail) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				}
 			} else {
 				// Scroll down by 3 lines
+				d.focusCommentID = ""
 				d.scrollOffset += 3
 			}
 		case "enter":

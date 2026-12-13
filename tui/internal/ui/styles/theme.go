@@ -22,6 +22,10 @@ var (
 	ColorPeach     = lipgloss.Color("#ef9f76")
 	ColorMaroon    = lipgloss.Color("#ea999c")
 	ColorSapphire  = lipgloss.Color("#85c1dc")
+	// Cool slate for receding/secondary text. Neutral grays read warm/yellow
+	// against the blue-violet background (and collided with the peach actor
+	// color), so the dimmed tier stays in the cool family.
+	ColorOverlay0 = lipgloss.Color("#737994")
 )
 
 // Title style

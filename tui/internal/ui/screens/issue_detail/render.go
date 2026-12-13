@@ -94,6 +94,16 @@ func (d *IssueDetail) View() string {
 		return baseContent
 	}
 
+	// Confirmation dialog for discarding an in-progress edit (Esc while editing)
+	if d.confirmDiscardEdit {
+		baseContent := issueHeader + tabContent + "\n"
+		modalOverlay := lipgloss.Place(
+			d.width, d.height, lipgloss.Center, lipgloss.Center,
+			widgets.RenderConfirmationDialog("You're editing. Are you sure you want to do this?", 54),
+		)
+		return baseContent + "\n" + modalOverlay
+	}
+
 	// Show modals if active
 	baseContentHeader := issueHeader + tabContent + "\n"
 
@@ -144,6 +154,19 @@ func (d *IssueDetail) View() string {
 	// Split content into lines and apply scroll offset
 	contentLines := strings.Split(tabContent, "\n")
 
+	// Jump to the comment the inbox opened us on, once its line position is
+	// known. View already mutates scrollOffset for clamping, so this follows
+	// the existing pattern.
+	if d.focusCommentID != "" && !d.focusScrollDone {
+		if start, ok := d.commentLineStarts[d.focusCommentID]; ok {
+			d.scrollOffset = start - 1
+			if d.scrollOffset < 0 {
+				d.scrollOffset = 0
+			}
+			d.focusScrollDone = true
+		}
+	}
+
 	// Apply scroll offset
 	if d.scrollOffset > len(contentLines)-availableHeight {
 		d.scrollOffset = len(contentLines) - availableHeight
@@ -186,23 +209,16 @@ func (d *IssueDetail) renderDetailsTab() string {
 	// Summary/Title with app name extraction and color coding
 	appName, cleanSummary := formatSummaryWithApp(d.issue.Summary)
 
-	// Build summary line: [AppName] SummaryText
+	// Build summary line: KEY [AppName] SummaryText — the ticket key always
+	// sits next to the title so the issue being viewed is never ambiguous.
+	summaryStyle := lipgloss.NewStyle().Foreground(styles.ColorText)
+	keyLine := lipgloss.NewStyle().Foreground(styles.ColorBlue).Bold(true).Render(d.issue.Key) + "  "
 	var summaryLine string
 	if appName != "" {
 		// App name is already formatted with color
-		summaryLine = appName + "  " + cleanSummary
+		summaryLine = keyLine + appName + "  " + summaryStyle.Render(cleanSummary)
 	} else {
-		// No app name, just use the summary
-		summaryLine = d.issue.Summary
-	}
-
-	// Apply style to the clean summary part
-	summaryStyle := lipgloss.NewStyle().Foreground(styles.ColorText)
-	if appName != "" {
-		// Mix of formatted app name + styled summary
-		summaryLine = appName + "  " + summaryStyle.Render(cleanSummary)
-	} else {
-		summaryLine = summaryStyle.Render(d.issue.Summary)
+		summaryLine = keyLine + summaryStyle.Render(d.issue.Summary)
 	}
 
 	lines = append(lines, summaryLine)
@@ -397,17 +413,33 @@ func (d *IssueDetail) renderDetailsTab() string {
 		lines = append(lines, styles.Subtle.Render("No comments yet. Press 'c' to add one."))
 	} else {
 		// Render comments
+		if d.commentLineStarts == nil {
+			d.commentLineStarts = make(map[string]int, len(d.comments))
+		}
 		for i, comment := range d.comments {
+			// Record where each comment starts so the inbox hand-off can scroll
+			// straight to the one the user came from.
+			d.commentLineStarts[comment.ID] = len(lines)
+
 			// Author and time
 			authorStyle := lipgloss.NewStyle().Foreground(styles.ColorTeal).Bold(true)
 			timeAgo := formatTimeAgo(comment.Created)
 			header := fmt.Sprintf("%s • %s", authorStyle.Render(comment.Author.DisplayName), timeAgo)
-			lines = append(lines, header)
 
 			// Comment body with formatting
 			maxWidth := contentMaxWidth(d.width, 4)
 			bodyLines := renderFormattedText(comment.Body, maxWidth)
-			lines = append(lines, bodyLines...)
+			block := append([]string{header}, bodyLines...)
+
+			// Mark the comment we were opened for with a teal bar until the
+			// user scrolls away.
+			if comment.ID == d.focusCommentID {
+				bar := lipgloss.NewStyle().Foreground(styles.ColorTeal).Render("▌ ")
+				for j := range block {
+					block[j] = bar + block[j]
+				}
+			}
+			lines = append(lines, block...)
 
 			// Separator between comments
 			if i < len(d.comments)-1 {

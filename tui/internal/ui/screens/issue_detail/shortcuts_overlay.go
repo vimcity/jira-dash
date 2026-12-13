@@ -36,6 +36,7 @@ func (d *IssueDetail) shortcutHelpLines() []string {
 		"  g           Editable-fields menu (search + edit any field)",
 		"  s           Open subtasks menu",
 		"  j k / ↑ ↓   Scroll body",
+		"  ctrl+d/u    Scroll half page down/up",
 		"",
 		lipgloss.NewStyle().Bold(true).Foreground(styles.ColorTeal).Render("Linked issues tab"),
 		"  enter       Open selected link in browser",

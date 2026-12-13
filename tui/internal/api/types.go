@@ -208,6 +208,17 @@ type Comment struct {
 	Updated time.Time `json:"updated"`
 }
 
+// ChangelogItem is one field change from an issue's changelog history
+// (who changed which field, from and to what values, and when).
+type ChangelogItem struct {
+	ID       string
+	Author   User
+	Field    string // e.g. "status", "assignee"
+	FromText string
+	ToText   string
+	Created  time.Time
+}
+
 // Version represents a Jira version/release
 type Version struct {
 	ID       string `json:"id"`

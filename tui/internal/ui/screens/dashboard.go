@@ -118,6 +118,7 @@ type Dashboard struct {
 
 	// Subtasks modal widget
 	subtasksModal *widgets.SubtasksModal
+	inboxModal    *widgets.InboxModal
 
 	// Transition modal widget
 	transitionModal    *widgets.TransitionModal
@@ -185,6 +186,7 @@ func NewDashboardWithClient(client *api.Client) *Dashboard {
 		spinner:            s,
 		issuesTable:        widgets.NewBubbleDashboardTable(100, 20), // Will be resized on WindowSizeMsg
 		subtasksModal:      widgets.NewSubtasksModalWithClient(client),
+		inboxModal:         widgets.NewInboxModal(),
 		transitionModal:    widgets.NewTransitionModalWithClient(client),
 		resolveDefectModal: widgets.NewResolveDefectModal(),
 		notification:       widgets.NewNotification(),
@@ -209,6 +211,18 @@ func NewDashboardWithClient(client *api.Client) *Dashboard {
 		profileLoadError: profileErr,
 		sprintScopeModal: widgets.NewSprintSelectorModalWithClient(client, nil),
 		findModal:        widgets.NewFindModal(),
+	}
+	// Inbox modal: opening an issue reuses the same detail view as the "v" key.
+	// Comment events hand off the comment ID so the detail view can scroll to
+	// and highlight the exact comment the user came from.
+	d.inboxModal.OnOpen = func(key, eventID string) tea.Cmd {
+		d.issueDetail = issue_detail.NewIssueDetailWithClient(d.apiClient)
+		d.showIssueDetail = true
+		d.issueDetail.Update(tea.WindowSizeMsg{Width: d.width, Height: d.height})
+		if commentID := strings.TrimPrefix(eventID, "comment:"); commentID != eventID {
+			return d.issueDetail.OpenIssueFocusedComment(key, commentID)
+		}
+		return d.issueDetail.LoadIssue(key)
 	}
 	d.jqlModal = widgets.NewInputModal(widgets.InputModalConfig{
 		Title:            "JQL",
@@ -683,6 +697,15 @@ func (d *Dashboard) renameCurrentView() tea.Cmd {
 	return nil
 }
 
+// OpenIssueByKey deep-links straight into an issue's detail view, mirroring
+// the "v" key handler. Used by the jira-tui --open KEY entry point.
+func (d *Dashboard) OpenIssueByKey(key string) tea.Cmd {
+	d.issueDetail = issue_detail.NewIssueDetailWithClient(d.apiClient)
+	d.showIssueDetail = true
+	d.issueDetail.Update(tea.WindowSizeMsg{Width: d.width, Height: d.height})
+	return d.issueDetail.LoadIssue(key)
+}
+
 func (d *Dashboard) Init() tea.Cmd {
 	cmds := []tea.Cmd{d.loadCache(), d.loadUser()}
 	for _, profile := range d.enabledDashboardProfiles() {
@@ -897,6 +920,7 @@ func (d *Dashboard) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		d.sprintScopeModal.SetWidth(msg.Width)
 		d.jqlModal.SetScreenSize(msg.Width, msg.Height)
 		d.viewNameModal.SetScreenSize(msg.Width, msg.Height)
+		d.inboxModal.SetSize(msg.Width, msg.Height)
 		maxRows := d.getMaxVisibleRows()
 		d.issuesTable.SetPageSize(maxRows)
 		// Update issue detail size if showing
@@ -967,6 +991,11 @@ func (d *Dashboard) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if d.subtasksModal.IsVisible() {
 			cmd := d.subtasksModal.Update(msg)
 			return d, cmd
+		}
+
+		// Handle notification inbox modal input
+		if d.inboxModal.IsVisible() {
+			return d, d.inboxModal.Update(msg)
 		}
 
 		// Handle issue detail view
@@ -1118,6 +1147,12 @@ func (d *Dashboard) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if issue != nil {
 				return d, CopyToClipboard(d.apiClient.IssueURL(issue.Key))
 			}
+
+		case "i":
+			// Open the jira-notify activity inbox
+			d.inboxModal.SetSize(d.width, d.height)
+			d.inboxModal.Show()
+			return d, nil
 
 		case "v":
 			// View issue details
@@ -1671,6 +1706,12 @@ func (d *Dashboard) View() string {
 	// Show subtasks modal if open
 	if d.subtasksModal.IsVisible() {
 		modalView := d.subtasksModal.View()
+		return widgets.OverlayModal(modalView, baseView, d.width, d.height)
+	}
+
+	// Show notification inbox modal if open
+	if d.inboxModal.IsVisible() {
+		modalView := d.inboxModal.View()
 		return widgets.OverlayModal(modalView, baseView, d.width, d.height)
 	}
 

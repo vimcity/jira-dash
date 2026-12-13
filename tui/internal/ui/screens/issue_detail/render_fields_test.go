@@ -26,7 +26,7 @@ func TestRenderEditableFieldsList(t *testing.T) {
 		{ID: "story_points", Name: "Story Points", Type: "number", Value: json.RawMessage(`3`)},
 		{ID: "labels", Name: "Labels", Type: "array", Items: "string", Value: json.RawMessage(`["bug","urgent"]`)},
 		{ID: "priority", Name: "Priority", Type: "string", AllowedValues: []api.EditableFieldValue{{ID: "1", Value: "Blocker"}, {ID: "2", Value: "High"}}, Value: json.RawMessage(`{"id":"2"}`)},
-		{ID: "assignee", Name: "Assignee", Type: "string", Items: "user", Value: json.RawMessage(`{"name":"rgaur"}`)},
+		{ID: "assignee", Name: "Assignee", Type: "string", Items: "user", Value: json.RawMessage(`{"name":"jdoe"}`)},
 		{ID: "due", Name: "Due Date", Type: "date", Value: json.RawMessage(`"2026-02-01"`), Required: true},
 	}
 	out := d.renderEditableFields()

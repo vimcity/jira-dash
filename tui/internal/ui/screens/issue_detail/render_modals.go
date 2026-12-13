@@ -50,11 +50,11 @@ func (d *IssueDetail) renderEditModal() string {
 
 	// Show appropriate controls based on field type
 	if d.editMode == "description" {
-		content += "\n" + styles.Subtle.Render("Ctrl+S: Save • Alt+Left/Right: Jump words • Alt+Up/Down: Scroll • Esc: Cancel")
+		content += "\n" + styles.Subtle.Render("Ctrl+S: Save • Alt+Left/Right: Jump words • Alt+Up/Down: Scroll • Esc: Discard (asks to confirm)")
 	} else if d.editMode == "title" {
-		content += "\n" + styles.Subtle.Render("Enter: Save • Alt+Left/Right: Jump words • Ctrl+A/E: Line start/end • Esc: Cancel")
+		content += "\n" + styles.Subtle.Render("Enter: Save • Alt+Left/Right: Jump words • Ctrl+A/E: Line start/end • Esc: Discard (asks to confirm)")
 	} else {
-		content += "\n" + styles.Subtle.Render("Enter: Save • Esc: Cancel")
+		content += "\n" + styles.Subtle.Render("Enter: Save • Esc: Discard (asks to confirm)")
 	}
 
 	return modalStyle.Render(content)

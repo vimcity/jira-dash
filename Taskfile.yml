@@ -29,16 +29,18 @@ tasks:
     cmd: '{{.BIN_DIR}}/jira-tui'
 
   build:
-    desc: "Build TUI binary (go.work + ./tui module)"
+    desc: "Build TUI and jira-notify binaries (go.work + ./tui module)"
     aliases:
       - install
     cmds:
       - mkdir -p {{.BIN_DIR}}
       - go build -o {{.BIN_DIR}}/jira-tui ./{{.TUI_DIR}}/cmd/jira-tui/
+      - go build -o {{.BIN_DIR}}/jira-notify ./{{.TUI_DIR}}/cmd/jira-notify/
     sources:
       - "{{.TUI_DIR}}/**/*.go"
     generates:
       - "{{.BIN_DIR}}/jira-tui"
+      - "{{.BIN_DIR}}/jira-notify"
 
   setup:
     desc: "Download Go module dependencies"
@@ -48,8 +50,8 @@ tasks:
   clean:
     desc: "Clean build artifacts"
     cmds:
-      - rm -f {{.BIN_DIR}}/jira-tui
-      - echo "Removed {{.BIN_DIR}}/jira-tui"
+      - rm -f {{.BIN_DIR}}/jira-tui {{.BIN_DIR}}/jira-notify
+      - echo "Removed {{.BIN_DIR}}/jira-tui and jira-notify"
 
   clear:
     desc: "Delete TUI cache"

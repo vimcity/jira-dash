@@ -118,7 +118,14 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	switch msg := msg.(type) {
 	case configFetchedMsg:
-		return a, tea.Batch(a.dashboard.Init(), checkScheduledRefreshCmd())
+		cmds := []tea.Cmd{a.dashboard.Init(), checkScheduledRefreshCmd()}
+		// Deep link (jira-tui --open ABC-123): jump straight to the issue detail.
+		if key := strings.TrimSpace(os.Getenv("JIRA_TUI_OPEN_ISSUE")); key != "" {
+			if opener, ok := a.dashboard.(interface{ OpenIssueByKey(string) tea.Cmd }); ok {
+				cmds = append(cmds, opener.OpenIssueByKey(key))
+			}
+		}
+		return a, tea.Batch(cmds...)
 
 	case tea.KeyMsg:
 		if a.help != nil {

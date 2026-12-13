@@ -98,12 +98,22 @@ type IssueDetail struct {
 	notification *widgets.Notification
 
 	// UI state
-	activeTab        string // "details", "linked", "attachments"
-	editMode         string // "", "title", "description", "points", "labels"
-	editInputValue   string
-	showCommentInput bool
-	scrollOffset     int
-	commentsCursor   int
+	activeTab      string // "details", "linked", "attachments"
+	editMode       string // "", "title", "description", "points", "labels"
+	editInputValue string
+
+	// confirmDiscardEdit is set when the user presses Esc while editing;
+	// the edit is only cancelled after they confirm in the dialog.
+	confirmDiscardEdit bool
+	showCommentInput   bool
+	scrollOffset       int
+	commentsCursor     int
+
+	// focusCommentID marks the comment opened from the inbox: we scroll to it
+	// and bar it until the user scrolls away.
+	focusCommentID    string
+	focusScrollDone   bool
+	commentLineStarts map[string]int
 
 	// Shortcuts overlay (see helpkeys.ContextHelpKey, default "?")
 	showShortcutsOverlay bool
@@ -197,6 +207,16 @@ func (d *IssueDetail) LoadIssue(issueKey string) tea.Cmd {
 	return d.prepareIssueLoad(issueKey)
 }
 
+// OpenIssueFocusedComment opens an issue and, once comments arrive, scrolls to
+// and highlights the given comment. Used by the inbox modal hand-off.
+func (d *IssueDetail) OpenIssueFocusedComment(issueKey, commentID string) tea.Cmd {
+	cmd := d.LoadIssue(issueKey)
+	d.focusCommentID = commentID
+	d.focusScrollDone = false
+	d.commentLineStarts = nil
+	return cmd
+}
+
 // LoadLinkedIssue opens a linked issue while preserving the current issue for Back.
 func (d *IssueDetail) LoadLinkedIssue(issueKey string) tea.Cmd {
 	if d.issue != nil && d.issue.Key != "" {
@@ -217,7 +237,10 @@ func (d *IssueDetail) prepareIssueLoad(issueKey string) tea.Cmd {
 	d.attachmentPreviewName = ""
 	d.attachmentPreviewLoading = false
 	d.attachmentCachePaths = make(map[int]string)
-	d.scrollOffset = 0   // Reset scroll position
+	d.scrollOffset = 0    // Reset scroll position
+	d.focusCommentID = "" // Clear any inbox focus hand-off
+	d.focusScrollDone = false
+	d.commentLineStarts = nil
 	d.wantsClose = false // Reset close flag when loading new issue
 	d.activeTab = "details"
 	d.linkedIssuesCursor = 0

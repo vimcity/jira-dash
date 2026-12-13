@@ -45,11 +45,48 @@ A keyboard-driven Jira terminal UI with one shared issue table driven by saved a
 
 ---
 
+## Notification inbox (jira-notify)
+
+`jira-notify` is a companion binary that keeps a cache-backed inbox of activity
+on issues you are assigned to or watching: new comments from others, status
+moves, and newly assigned issues. It is what lets you mute Jira emails.
+
+```bash
+jira-notify fetch          # refresh ~/.cache/jira-notify (inbox.json, index.json, state.json)
+jira-notify backfill       # optional: re-seed history (the first run does this automatically)
+jira-notify list           # unread first; --all includes read
+jira-notify search TEXT    # offline key/title search over the index; JQL fallback (--remote)
+jira-notify mark KEY...    # mark events read; mark-all marks everything
+jira-notify run            # fetch + notify about new events (LaunchAgent entrypoint)
+jira-notify install 600    # install the LaunchAgent (every 10 min)
+```
+
+**History.** The first poller run automatically seeds recent history (status
+moves, assignments involving you, and comments — each with who/what/when) from
+per-issue changelogs, because Jira's global activity-stream API is disabled on
+many Data Center instances. Live runs then merge new events on top. You can also
+run `jira-notify backfill` manually to widen or re-seed the history. Tunables:
+`JIRA_NOTIFY_BACKFILL_DAYS` (14), `JIRA_NOTIFY_BACKFILL_MAX` (50 issues scanned;
+25 on the automatic first run), `JIRA_NOTIFY_BACKFILL_UNREAD_HOURS` (24 — events
+newer than this stay unread).
+
+Credentials come from the same env/`.env` as the TUI (or `JIRA_NOTIFY_ENV_FILE`
+for the LaunchAgent). Events are read state you own: opening an issue through
+the Rex inbox menu (or `jira-tui --open KEY`) marks its events read.
+
+The TUI also accepts a deep link: `jira-tui --open ABC-123` starts directly on
+that issue's detail view, and inside the TUI **`i`** opens the notification
+inbox (enter opens the issue, `m` marks read, `a` marks all read, `/` searches
+all cached issues by title or key). Read state
+is shared with the cache, so the TUI and the Rex inbox menu stay in sync.
+
+---
+
 ## Task reference
 
 | Task        | Description                          |
 |------------|--------------------------------------|
-| `task build`   | Build `bin/jira-tui` from `./tui`    |
+| `task build`   | Build `jira-tui` and `jira-notify` into `~/.local/bin` |
 | `task run`     | Build then run the binary            |
 | `task tui`     | Run existing `bin/jira-tui`        |
 | `task clean`   | Remove `bin/*`                      |
@@ -124,7 +161,8 @@ Use `P` for sprint scope selection and `J` for an ad-hoc JQL view.
 ├── go.work              # Go workspace (use ./tui)
 ├── tui/
 │   ├── cmd/jira-tui/    # main() entry
-│   └── internal/        # UI, api client, embedded server, Jira client
+│   ├── cmd/jira-notify/ # notification inbox fetcher/CLI
+│   └── internal/        # UI, api client, embedded server, Jira client, notify store
 ├── config/              # Configuration examples
 ├── bin/                 # Built binary (gitignored)
 ├── Taskfile.yml

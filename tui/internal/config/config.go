@@ -33,34 +33,45 @@ type Config struct {
 // LoadDotEnv loads .env from the current working directory; only sets keys that are unset.
 func LoadDotEnv() {
 	for _, path := range []string{".env", "../.env"} {
-		data, err := os.ReadFile(path)
-		if err != nil {
+		LoadDotEnvFile(path)
+	}
+}
+
+// LoadDotEnvFile loads one .env-style file; only sets keys that are unset.
+func LoadDotEnvFile(path string) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return
+	}
+	data = TrimBOM(data)
+	for _, line := range strings.Split(string(data), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
 			continue
 		}
-		data = TrimBOM(data)
-		for _, line := range strings.Split(string(data), "\n") {
-			line = strings.TrimSpace(line)
-			if line == "" || strings.HasPrefix(line, "#") {
-				continue
-			}
-			idx := strings.IndexByte(line, '=')
-			if idx <= 0 {
-				continue
-			}
-			key := strings.TrimSpace(line[:idx])
-			val := strings.TrimSpace(line[idx+1:])
-			if len(val) >= 2 && val[0] == '"' && val[len(val)-1] == '"' {
-				val = val[1 : len(val)-1]
-			}
-			if os.Getenv(key) == "" {
-				_ = os.Setenv(key, val)
-			}
+		idx := strings.IndexByte(line, '=')
+		if idx <= 0 {
+			continue
+		}
+		key := strings.TrimSpace(line[:idx])
+		val := strings.TrimSpace(line[idx+1:])
+		if len(val) >= 2 && val[0] == '"' && val[len(val)-1] == '"' {
+			val = val[1 : len(val)-1]
+		}
+		if os.Getenv(key) == "" {
+			_ = os.Setenv(key, val)
 		}
 	}
 }
 
 // FromEnv builds Config from environment variables.
-func FromEnv() (*Config, error) {
+func FromEnv() (*Config, error) { return fromEnv(true) }
+
+// FromEnvGlobal builds Config without requiring JIRA_PROJECT_KEY; for
+// global-scope consumers like jira-notify that query across projects.
+func FromEnvGlobal() (*Config, error) { return fromEnv(false) }
+
+func fromEnv(requireProject bool) (*Config, error) {
 	LoadDotEnv()
 	url := strings.TrimRight(os.Getenv("JIRA_URL"), "/")
 	if url == "" {
@@ -75,7 +86,7 @@ func FromEnv() (*Config, error) {
 		return nil, fmt.Errorf("JIRA_API_TOKEN is required")
 	}
 	project := strings.TrimSpace(os.Getenv("JIRA_PROJECT_KEY"))
-	if project == "" {
+	if project == "" && requireProject {
 		return nil, fmt.Errorf("JIRA_PROJECT_KEY is required")
 	}
 	epicProj := os.Getenv("JIRA_EPIC_PROJECT_KEY")
