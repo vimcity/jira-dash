@@ -33,7 +33,7 @@ type InboxModal struct {
 	now          func() time.Time
 	dirOverride  string
 	loadedAtText string
-	wrapW        int // content width for comment wrapping; set by View
+	lastInner    int // content width from the last View; row heights need it pre-render
 }
 
 // NewInboxModal creates an inbox modal.
@@ -268,12 +268,39 @@ func (m *InboxModal) visibleRows() int {
 // offset it occupies inside the rendered body.
 type inboxRow struct {
 	item   *notify.InboxItem
-	header string
-	start  int
-	height int
+	header string   // pre-rendered day-header line, "" when the item starts no group
+	lines  []string // pre-rendered item lines; the single source of truth for height
+	start  int      // first line of this block, header included
 }
 
-func (m *InboxModal) buildRows() []inboxRow {
+// height is the block's line count: day header plus item lines.
+func (r inboxRow) height() int {
+	if r.header != "" {
+		return len(r.lines) + 1
+	}
+	return len(r.lines)
+}
+
+// block returns the rendered lines, highlighting item lines when selected.
+// The day header is never highlighted.
+func (r inboxRow) block(cursor bool) []string {
+	out := make([]string, 0, r.height())
+	if r.header != "" {
+		out = append(out, r.header)
+	}
+	for _, l := range r.lines {
+		if cursor {
+			l = bgLine(l, styles.ColorHighlight)
+		}
+		out = append(out, l)
+	}
+	return out
+}
+
+// buildRows renders every item once per frame; viewInbox then windows the
+// rendered lines. Content and height come from the same line list, so they
+// can never disagree.
+func (m *InboxModal) buildRows(inner int) []inboxRow {
 	items := m.items()
 	rows := make([]inboxRow, 0, len(items))
 	line := 0
@@ -283,45 +310,19 @@ func (m *InboxModal) buildRows() []inboxRow {
 		header := ""
 		if latest := it.HeadlineEvent(); latest != nil {
 			if day := m.dayLabel(latest.At); day != prevDay {
-				header = day
+				header = renderDayHeader(day, inner)
 				prevDay = day
 			}
 		}
-		height := m.itemHeight(it, m.wrapW)
+		lines := m.itemLines(it, inner)
+		h := len(lines)
 		if header != "" {
-			height++
-		}
-		rows = append(rows, inboxRow{item: it, header: header, start: line, height: height})
-		line += height
-	}
-	return rows
-}
-
-// itemHeight mirrors the line count renderItem emits for an item: title line,
-// plus the actor/transition line or the wrapped comment body lines.
-func (m *InboxModal) itemHeight(it *notify.InboxItem, inner int) int {
-	h := 1
-	latest := it.HeadlineEvent()
-	if latest == nil {
-		return h
-	}
-	if latest.Kind == notify.KindComment && latest.Detail != "" {
-		if latest.Actor != "" {
 			h++
 		}
-		// Mirror renderItem's display cap so the row height matches the lines
-		// renderBlock actually emits.
-		w := wrapPlain(latest.Detail, commentBodyWidth(inner))
-		if len(w) > maxCommentBodyLines {
-			w = w[:maxCommentBodyLines]
-		}
-		h += len(w)
-		return h
+		rows = append(rows, inboxRow{item: it, header: header, lines: lines, start: line})
+		line += h
 	}
-	if latest.Actor != "" || latest.Detail != "" {
-		h++
-	}
-	return h
+	return rows
 }
 
 func (m *InboxModal) dayLabel(t time.Time) string {
@@ -341,19 +342,28 @@ func (m *InboxModal) dayLabel(t time.Time) string {
 	}
 }
 
+// effectiveInner is the content width from the last View; clampScroll and the
+// title position need row heights before the next render.
+func (m *InboxModal) effectiveInner() int {
+	if m.lastInner > 0 {
+		return m.lastInner
+	}
+	return 90
+}
+
 func (m *InboxModal) clampScroll() {
-	rows := m.buildRows()
+	rows := m.buildRows(m.effectiveInner())
 	total := 0
 	for _, r := range rows {
-		total += r.height
+		total += r.height()
 	}
 	if m.cursor >= 0 && m.cursor < len(rows) {
 		r := rows[m.cursor]
 		if r.start < m.scroll {
 			m.scroll = r.start
 		}
-		if r.start+r.height > m.scroll+m.visibleRows() {
-			m.scroll = r.start + r.height - m.visibleRows()
+		if r.start+r.height() > m.scroll+m.visibleRows() {
+			m.scroll = r.start + r.height() - m.visibleRows()
 		}
 	}
 	if m.scroll > total-m.visibleRows() {
@@ -394,7 +404,7 @@ func (m *InboxModal) View() string {
 		boxWidth = 50
 	}
 	inner := boxWidth - 6 // exact content width (borders + padding removed)
-	m.wrapW = inner       // comment wrapping uses the same width as rendering
+	m.lastInner = inner
 
 	// Title row with unread badge and scroll position.
 	titleStyle := lipgloss.NewStyle().Bold(true).Foreground(styles.ColorMauve)
@@ -408,7 +418,7 @@ func (m *InboxModal) View() string {
 		title = fmt.Sprintf("Notifications · %s · updated %s ago", badge, m.loadedAtText)
 	}
 	position := ""
-	if rows := m.buildRows(); len(rows) > m.visibleRows() && m.cursor >= 0 {
+	if rows := m.buildRows(m.effectiveInner()); len(rows) > m.visibleRows() && m.cursor >= 0 {
 		position = fmt.Sprintf("%d/%d", m.cursor+1, len(rows))
 	}
 	titleLine := titleStyle.Render(truncateLine(title, inner-12))
@@ -458,10 +468,10 @@ func (m *InboxModal) View() string {
 // viewInbox renders the visible window of the item list, including day-group
 // headers and a "more below" indicator when the list is scrolled.
 func (m *InboxModal) viewInbox(inner int) []string {
-	rows := m.buildRows()
+	rows := m.buildRows(inner)
 	total := 0
 	for _, r := range rows {
-		total += r.height
+		total += r.height()
 	}
 	budget := m.visibleRows()
 	moreBelow := total > budget
@@ -470,17 +480,20 @@ func (m *InboxModal) viewInbox(inner int) []string {
 	}
 	end := m.scroll + budget
 
+	items := m.items()
 	var lines []string
 	for _, r := range rows {
 		if r.start >= end {
 			break
 		}
-		if r.start+r.height <= m.scroll {
+		h := r.height()
+		if r.start+h <= m.scroll {
 			continue
 		}
+		cursor := r.item != nil && m.cursor >= 0 && m.cursor < len(items) && items[m.cursor].Key == r.item.Key
+		block := r.block(cursor)
 		from := max(m.scroll-r.start, 0)
-		to := min(r.height, end-r.start)
-		block := m.renderBlock(r, inner)
+		to := min(h, end-r.start)
 		lines = append(lines, block[from:to]...)
 	}
 	if moreBelow && m.scroll+budget < total {
@@ -507,19 +520,6 @@ func (m *InboxModal) viewSearch(inner int) string {
 		lines = append(lines, m.renderSearchResult(&m.results[i], i == m.resultCursor, inner))
 	}
 	return strings.Join(lines, "\n")
-}
-
-// renderBlock returns the rendered lines for one item block (day header,
-// summary line, optional detail line).
-func (m *InboxModal) renderBlock(r inboxRow, inner int) []string {
-	items := m.items()
-	cursor := r.item != nil && m.cursor >= 0 && m.cursor < len(items) && items[m.cursor].Key == r.item.Key
-	var out []string
-	if r.header != "" {
-		out = append(out, renderDayHeader(r.header, inner))
-	}
-	out = append(out, strings.Split(m.renderItem(r.item, cursor, inner), "\n")...)
-	return out
 }
 
 // renderDayHeader renders a day-group label with a trailing rule, e.g.
@@ -560,7 +560,10 @@ func eventGlyph(kind notify.EventKind) (string, lipgloss.TerminalColor) {
 	}
 }
 
-func (m *InboxModal) renderItem(item *notify.InboxItem, cursor bool, inner int) string {
+// itemLines renders one item's lines: the title line plus the actor/
+// transition line or the wrapped comment-body block. Content and height
+// come from here and only here.
+func (m *InboxModal) itemLines(item *notify.InboxItem, inner int) []string {
 	latest := item.HeadlineEvent()
 	unread := item.Unread()
 
@@ -658,14 +661,7 @@ func (m *InboxModal) renderItem(item *notify.InboxItem, cursor bool, inner int) 
 		}
 	}
 
-	if cursor {
-		out := make([]string, len(lines))
-		for i, l := range lines {
-			out[i] = bgLine(l, styles.ColorHighlight)
-		}
-		return strings.Join(out, "\n")
-	}
-	return strings.Join(lines, "\n")
+	return lines
 }
 
 // renderEventDetail colors the "what happened" text by event kind. Status
