@@ -261,6 +261,9 @@ func selfIdentifiers(client *jira.Client, cfg *config.Config) []string {
 }
 
 func cmdRun(args []string) error {
+	if notify.PersonalMachine() {
+		return nil // personal machine: no work-Jira poller or notifications
+	}
 	noNotify := hasFlag(args, "--no-notify")
 	dry := hasFlag(args, "--dry-run")
 	res, err := fetch()
@@ -683,6 +686,9 @@ func cmdTest(args []string) error {
 }
 
 func cmdInstall(args []string) error {
+	if notify.PersonalMachine() {
+		return fmt.Errorf("refusing to install jira-notify on a personal machine (personal=1)")
+	}
 	interval := envInt("JIRA_NOTIFY_INTERVAL", 600)
 	if len(args) > 0 {
 		secs, err := strconv.Atoi(args[0])

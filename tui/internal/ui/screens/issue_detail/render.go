@@ -82,8 +82,9 @@ func (d *IssueDetail) View() string {
 	}
 
 	if d.fieldsVisible {
-		modal := lipgloss.Place(d.width, d.height, lipgloss.Center, lipgloss.Center, d.renderEditableFields())
-		return issueHeader + tabContent + "\n" + modal
+		// Overlay instead of a full-screen blank block: the issue stays
+		// visible behind the popup so you never lose your place.
+		return widgets.OverlayModal(d.renderEditableFields(), issueHeader+tabContent+"\n", d.width, d.height)
 	}
 
 	// Show autocomplete modal if active

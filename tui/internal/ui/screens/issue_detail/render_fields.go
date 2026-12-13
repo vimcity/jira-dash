@@ -14,11 +14,10 @@ const (
 	fieldsListVisible  = 10
 	fieldsOptionWindow = 8
 	fieldsBadgeColumn  = 12
-	fieldsValueColumn  = 20
 )
 
 func (d *IssueDetail) renderEditableFields() string {
-	modalWidth := min(max(d.width-10, 62), 88)
+	modalWidth := min(max(d.width-6, 70), 112)
 	inner := modalWidth - 6 // border + padding
 
 	if d.fieldsLoading {
@@ -46,14 +45,18 @@ func (d *IssueDetail) renderFieldList(modalWidth, inner int) string {
 	if len(visible) == 0 {
 		b.WriteString(styles.Subtle.Render("No matching editable fields"))
 	} else {
-		nameColumn := inner - 2 - fieldsValueColumn - 2 - fieldsBadgeColumn
+		// Names take ~40% of the row; values are usually the longer text and
+		// get whatever is left.
+		avail := inner - 2 - fieldsBadgeColumn - 4
+		nameColumn := max(18, avail*2/5)
+		valueColumn := avail - nameColumn
 		start := max(0, d.fieldsCursor-fieldsListVisible/2)
 		end := min(len(visible), start+fieldsListVisible)
 		if end-start < fieldsListVisible {
 			start = max(0, end-fieldsListVisible)
 		}
 		for i := start; i < end; i++ {
-			b.WriteString(fieldListRow(visible[i], i == d.fieldsCursor, nameColumn, fieldsValueColumn, inner))
+			b.WriteString(fieldListRow(visible[i], i == d.fieldsCursor, nameColumn, valueColumn, inner))
 			b.WriteString("\n")
 		}
 		if start > 0 {
@@ -198,7 +201,7 @@ func dimDivider(inner int) string {
 
 func fieldTypeBadge(field api.EditableField) string {
 	label, color := fieldTypeStyle(field)
-	return lipgloss.NewStyle().Foreground(color).Render("["+label+"]")
+	return lipgloss.NewStyle().Foreground(color).Render("[" + label + "]")
 }
 
 func fieldTypeStyle(field api.EditableField) (string, lipgloss.Color) {

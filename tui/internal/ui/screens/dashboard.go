@@ -13,6 +13,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	"github.com/vimcity/jira-dash/internal/api"
 	"github.com/vimcity/jira-dash/internal/config"
+	"github.com/vimcity/jira-dash/internal/notify"
 	"github.com/vimcity/jira-dash/internal/sprintscope"
 	"github.com/vimcity/jira-dash/internal/ui/keybindings"
 	"github.com/vimcity/jira-dash/internal/ui/messages"
@@ -1149,7 +1150,10 @@ func (d *Dashboard) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 
 		case "i":
-			// Open the jira-notify activity inbox
+			// Open the jira-notify activity inbox (work-laptop feature)
+			if notify.PersonalMachine() {
+				return d, nil
+			}
 			d.inboxModal.SetSize(d.width, d.height)
 			d.inboxModal.Show()
 			return d, nil

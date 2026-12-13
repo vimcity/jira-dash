@@ -10,6 +10,10 @@ import (
 	"time"
 )
 
+// PersonalMachine reports whether this is the user's personal machine, where
+// the work Jira inbox stack (poller, notifications, inbox modal) stays dormant.
+func PersonalMachine() bool { return os.Getenv("personal") == "1" }
+
 // Send delivers one notification through the configured backend.
 // Backends: "auto" (rex mailbox, then osascript), "rex", "osascript", "stdout".
 func Send(backend, title, body string) error {
