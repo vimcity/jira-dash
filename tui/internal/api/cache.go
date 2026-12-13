@@ -18,7 +18,7 @@ This provides instant startup even with slow network - "stale-while-revalidate" 
 */
 
 // Cache directory location - follows XDG Base Directory spec
-func getCacheDir() (string, error) {
+func CacheDir() (string, error) {
 	// Use XDG_CACHE_HOME if set, otherwise ~/.cache
 	cacheHome := os.Getenv("XDG_CACHE_HOME")
 	if cacheHome == "" {
@@ -49,7 +49,7 @@ type CachedData struct {
 // name: cache file name (e.g., "dashboard", "issues")
 // data: the data to cache (will be JSON encoded)
 func SaveCache(name string, data interface{}) error {
-	cacheDir, err := getCacheDir()
+	cacheDir, err := CacheDir()
 	if err != nil {
 		return err // Can't get cache dir, silently fail
 	}
@@ -81,7 +81,7 @@ func SaveCache(name string, data interface{}) error {
 // target: pointer to where data should be unmarshaled
 // Returns: timestamp of cache, error if any
 func LoadCache(name string, target interface{}) (time.Time, error) {
-	cacheDir, err := getCacheDir()
+	cacheDir, err := CacheDir()
 	if err != nil {
 		return time.Time{}, err
 	}
@@ -128,7 +128,7 @@ func GetCacheAge(name string) time.Duration {
 
 // GetCacheTimestamp returns when the cache was created
 func GetCacheTimestamp(name string) (time.Time, error) {
-	cacheDir, err := getCacheDir()
+	cacheDir, err := CacheDir()
 	if err != nil {
 		return time.Time{}, err
 	}
@@ -150,7 +150,7 @@ func GetCacheTimestamp(name string) (time.Time, error) {
 
 // ClearCache removes a cache file
 func ClearCache(name string) error {
-	cacheDir, err := getCacheDir()
+	cacheDir, err := CacheDir()
 	if err != nil {
 		return err
 	}
@@ -166,7 +166,7 @@ func ClearCache(name string) error {
 
 // ClearAllCaches removes all cache files
 func ClearAllCaches() error {
-	cacheDir, err := getCacheDir()
+	cacheDir, err := CacheDir()
 	if err != nil {
 		return err
 	}

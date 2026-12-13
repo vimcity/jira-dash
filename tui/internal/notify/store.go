@@ -2,7 +2,7 @@
 // derives events (new comments, status moves, newly assigned issues) from Jira,
 // stores them with per-event read flags, and serves offline key/title search.
 //
-// Files live under JIRA_NOTIFY_DIR (default ~/.cache/jira-notify):
+// Files live under JIRA_NOTIFY_DIR (default: the TUI cache dir, ~/.cache/jira-tui):
 //
 //	inbox.json  events grouped by issue, each with a read flag
 //	state.json  seen comment IDs, last known status, notification bookkeeping
@@ -16,6 +16,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/vimcity/jira-dash/internal/api"
 )
 
 // EventKind classifies an inbox event.
@@ -182,19 +184,7 @@ func Dir() (string, error) {
 		}
 		return dir, nil
 	}
-	cacheHome := strings.TrimSpace(os.Getenv("XDG_CACHE_HOME"))
-	if cacheHome == "" {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return "", err
-		}
-		cacheHome = filepath.Join(home, ".cache")
-	}
-	dir := filepath.Join(cacheHome, "jira-notify")
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return "", err
-	}
-	return dir, nil
+	return api.CacheDir()
 }
 
 func readJSONFile(path string, out any) error {

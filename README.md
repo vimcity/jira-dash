@@ -66,10 +66,11 @@ many Data Center instances. Later refreshes merge new events on top. Tunables:
 scanned; 25 on the automatic first run), `JIRA_NOTIFY_BACKFILL_UNREAD_HOURS`
 (24 — events newer than this stay unread), `JIRA_NOTIFY_INDEX_DAYS` (14).
 
-The cache lives under `~/.cache/jira-notify/` (`JIRA_NOTIFY_DIR` overrides);
-delete it to re-seed from scratch. Credentials come from the same env/`.env`
-as the rest of the TUI. The TUI also accepts a deep link: `jira-tui --open
-ABC-123` starts directly on that issue's detail view.
+The cache lives in the TUI's own cache directory (`~/.cache/jira-tui`,
+`JIRA_NOTIFY_DIR` overrides); delete it to re-seed from scratch. Credentials
+come from the same env/`.env` as the rest of the TUI. The TUI also accepts a
+deep link: `jira-tui --open ABC-123` starts directly on that issue's detail
+view.
 
 ---
 
