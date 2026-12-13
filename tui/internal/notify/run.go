@@ -8,16 +8,6 @@ import (
 	"github.com/vimcity/jira-dash/internal/api"
 )
 
-// BaseURL is the Jira site root used to build issue URLs; set by the CLI.
-var BaseURL string
-
-func issueURL(issue api.Issue) string {
-	if BaseURL == "" {
-		return ""
-	}
-	return strings.TrimRight(BaseURL, "/") + "/browse/" + issue.Key
-}
-
 // Event is a freshly derived notification candidate.
 type Event struct {
 	ID     string
@@ -155,7 +145,6 @@ func mergeEvents(prev *Inbox, byKey map[string]api.Issue, events []Event, now ti
 				Summary:   issue.Summary,
 				Status:    issue.Status.Name,
 				IssueType: issue.IssueType.Name,
-				URL:       issueURL(issue),
 				UpdatedAt: issue.Updated,
 			})
 			item = &inbox.Items[len(inbox.Items)-1]
@@ -165,7 +154,6 @@ func mergeEvents(prev *Inbox, byKey map[string]api.Issue, events []Event, now ti
 		item.Summary = issue.Summary
 		item.Status = issue.Status.Name
 		item.IssueType = issue.IssueType.Name
-		item.URL = issueURL(issue)
 		item.UpdatedAt = issue.Updated
 
 		duplicate := false
@@ -222,7 +210,6 @@ func indexIssue(issue api.Issue) IndexIssue {
 		IssueType: issue.IssueType.Name,
 		Assignee:  assignee,
 		UpdatedAt: issue.Updated,
-		URL:       issueURL(issue),
 	}
 }
 

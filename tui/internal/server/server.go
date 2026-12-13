@@ -346,6 +346,16 @@ func registerIssueSubroutes(mux *http.ServeMux, jc *jira.Client) {
 		writeJSON(w, http.StatusOK, cc)
 	})
 
+	mux.HandleFunc("GET /api/issues/{key}/changelog", func(w http.ResponseWriter, r *http.Request) {
+		key := r.PathValue("key")
+		items, err := jc.GetChangelog(key)
+		if err != nil {
+			writeErr(w, http.StatusInternalServerError, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, items)
+	})
+
 	mux.HandleFunc("POST /api/issues/{key}/comments", func(w http.ResponseWriter, r *http.Request) {
 		key := r.PathValue("key")
 		var body struct {

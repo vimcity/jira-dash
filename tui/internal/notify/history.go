@@ -124,7 +124,6 @@ func MergeHistory(
 				Summary:   issue.Summary,
 				Status:    issue.Status.Name,
 				IssueType: issue.IssueType.Name,
-				URL:       issueURL(issue),
 				UpdatedAt: issue.Updated,
 			})
 			item = &inbox.Items[len(inbox.Items)-1]
@@ -133,7 +132,6 @@ func MergeHistory(
 		item.Summary = issue.Summary
 		item.Status = issue.Status.Name
 		item.IssueType = issue.IssueType.Name
-		item.URL = issueURL(issue)
 		if issue.Updated.After(item.UpdatedAt) {
 			item.UpdatedAt = issue.Updated
 		}

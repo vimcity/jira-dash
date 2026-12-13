@@ -30,6 +30,7 @@ type InboxModal struct {
 	loadErr      string
 	statusMsg    string
 	OnOpen       func(issueKey, eventID string) tea.Cmd
+	OnRefresh    func() tea.Cmd
 	now          func() time.Time
 	dirOverride  string
 	loadedAtText string
@@ -165,6 +166,9 @@ func (m *InboxModal) Update(msg tea.Msg) tea.Cmd {
 		m.statusMsg = fmt.Sprintf("marked all read (%d)", marked)
 		notify.SortInbox(m.inbox)
 	case "r":
+		if m.OnRefresh != nil {
+			return m.OnRefresh()
+		}
 		m.reload()
 		m.cursor = min(m.cursor, max(0, len(items)-1))
 		m.statusMsg = "reloaded from cache"

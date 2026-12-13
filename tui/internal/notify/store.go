@@ -159,7 +159,6 @@ type IndexIssue struct {
 	IssueType string    `json:"issue_type"`
 	Assignee  string    `json:"assignee"`
 	UpdatedAt time.Time `json:"updated_at"`
-	URL       string    `json:"url"`
 }
 
 // Index is the offline search cache.

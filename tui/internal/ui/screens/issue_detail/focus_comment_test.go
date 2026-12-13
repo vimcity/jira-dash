@@ -19,10 +19,10 @@ func TestFocusCommentScrollsAndBars(t *testing.T) {
 	// the last one.
 	for i := 1; i <= 12; i++ {
 		d.comments = append(d.comments, api.Comment{
-			ID: fmt.Sprintf("c%d", i),
-			Body: fmt.Sprintf("body of comment %d", i),
+			ID:      fmt.Sprintf("c%d", i),
+			Body:    fmt.Sprintf("body of comment %d", i),
 			Created: time.Now(),
-			Author: api.User{DisplayName: fmt.Sprintf("User %d", i)},
+			Author:  api.User{DisplayName: fmt.Sprintf("User %d", i)},
 		})
 	}
 	d.focusCommentID = "c12"

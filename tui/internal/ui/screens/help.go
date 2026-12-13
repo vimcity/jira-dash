@@ -203,7 +203,7 @@ func helpSections(scope HelpScope) []ShortcutSection {
 		{Key: "K", Desc: "Clone issue", Tags: []string{"clone"}},
 		{Key: "F", Desc: "Toggle flag", Tags: []string{"flag", "blocked"}},
 		{Key: "s", Desc: "Open subtasks modal", Tags: []string{"subtask", "subtasks"}},
-		{Key: "i", Desc: "Open notification inbox (jira-notify activity)", Tags: []string{"inbox", "notifications", "activity", "unread"}},
+		{Key: "i", Desc: "Open notification inbox (activity on your issues)", Tags: []string{"inbox", "notifications", "activity", "unread"}},
 		{Key: "c / C", Desc: "Copy issue key / link", Tags: []string{"copy", "link"}},
 		{Key: "y / D", Desc: "Copy summary/title / description", Tags: []string{"copy", "summary", "description"}},
 		{Key: "f", Desc: "Open filter modal", Tags: []string{"filter"}},

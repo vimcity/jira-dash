@@ -5,6 +5,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 	"unicode"
 
 	"github.com/charmbracelet/bubbles/spinner"
@@ -120,6 +121,8 @@ type Dashboard struct {
 	// Subtasks modal widget
 	subtasksModal *widgets.SubtasksModal
 	inboxModal    *widgets.InboxModal
+	inboxUnread   int   // unread inbox events, for the dashboard badge
+	inboxLastRun  int64 // unix time of the last inbox refresh
 
 	// Transition modal widget
 	transitionModal    *widgets.TransitionModal
@@ -225,6 +228,7 @@ func NewDashboardWithClient(client *api.Client) *Dashboard {
 		}
 		return d.issueDetail.LoadIssue(key)
 	}
+	d.inboxModal.OnRefresh = d.refreshInboxCmd
 	d.jqlModal = widgets.NewInputModal(widgets.InputModalConfig{
 		Title:            "JQL",
 		BorderColor:      styles.ColorBlue,
@@ -707,8 +711,26 @@ func (d *Dashboard) OpenIssueByKey(key string) tea.Cmd {
 	return d.issueDetail.LoadIssue(key)
 }
 
+type inboxRefreshedMsg struct {
+	lastRun int64
+	unread  int
+	err     error
+}
+
+// refreshInboxCmd updates the notify cache in the background. The inbox has
+// no daemon: opening the TUI (or pressing r inside the modal) is the trigger.
+func (d *Dashboard) refreshInboxCmd() tea.Cmd {
+	if notify.PersonalMachine() {
+		return nil
+	}
+	return func() tea.Msg {
+		lastRun, unread, err := notify.Refresh(d.apiClient)
+		return inboxRefreshedMsg{lastRun: lastRun, unread: unread, err: err}
+	}
+}
+
 func (d *Dashboard) Init() tea.Cmd {
-	cmds := []tea.Cmd{d.loadCache(), d.loadUser()}
+	cmds := []tea.Cmd{d.loadCache(), d.loadUser(), d.refreshInboxCmd()}
 	for _, profile := range d.enabledDashboardProfiles() {
 		d.profileLoading[profile.ID] = true
 		cmds = append(cmds, d.loadDashboardProfile(profile))
@@ -812,6 +834,16 @@ func (d *Dashboard) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return d, nil
 
 	case dashboardCacheSavedMsg:
+		return d, nil
+
+	case inboxRefreshedMsg:
+		if msg.err == nil {
+			d.inboxLastRun = msg.lastRun
+			d.inboxUnread = msg.unread
+			if d.inboxModal.IsVisible() {
+				d.inboxModal.Reload()
+			}
+		}
 		return d, nil
 
 	case dashboardProfileLoadedMsg:
@@ -1599,6 +1631,21 @@ func renderDashboardTabsWithSpinner(profiles []config.DashboardProfile, viewMode
 	return ansi.Truncate(lipgloss.JoinHorizontal(lipgloss.Top, rendered...), width, "")
 }
 
+// inboxBadgeLine renders the top-right inbox summary: unread count plus how
+// stale the cache is, so "do I need to look?" is answered without opening
+// anything.
+func (d *Dashboard) inboxBadgeLine(width int) string {
+	if d.inboxLastRun == 0 {
+		return ""
+	}
+	age := notify.RelativeAge(time.Unix(d.inboxLastRun, 0), time.Now())
+	line := "inbox checked " + age
+	if d.inboxUnread > 0 {
+		line = fmt.Sprintf("%d unread (i) · checked %s", d.inboxUnread, age)
+	}
+	return ansi.Truncate(line, width, "…")
+}
+
 func (d *Dashboard) View() string {
 	if d.width == 0 {
 		return "Loading..."
@@ -1626,14 +1673,23 @@ func (d *Dashboard) View() string {
 		welcome := strings.TrimSpace(d.currentUserName())
 		if welcome != "" {
 			welcome = "Welcome, " + welcome
-			bannerWidth := lipgloss.Width(banner)
-			rightWidth := d.width - bannerWidth
-			if rightWidth > 0 {
-				welcome = ansi.Truncate(welcome, rightWidth, "…")
-				right := lipgloss.NewStyle().Width(rightWidth).Align(lipgloss.Right, lipgloss.Top).Foreground(styles.ColorMauve).
-					Render(welcome + strings.Repeat("\n", bannerHeight-1))
-				banner = lipgloss.JoinHorizontal(lipgloss.Top, banner, right)
+		}
+		bannerWidth := lipgloss.Width(banner)
+		rightWidth := d.width - bannerWidth
+		if rightWidth > 0 {
+			rightLines := []string{}
+			if welcome != "" {
+				rightLines = append(rightLines, ansi.Truncate(welcome, rightWidth, "…"))
 			}
+			if line := d.inboxBadgeLine(rightWidth); line != "" {
+				rightLines = append(rightLines, line)
+			}
+			for len(rightLines) < bannerHeight {
+				rightLines = append(rightLines, "")
+			}
+			right := lipgloss.NewStyle().Width(rightWidth).Align(lipgloss.Right, lipgloss.Top).Foreground(styles.ColorMauve).
+				Render(strings.Join(rightLines, "\n"))
+			banner = lipgloss.JoinHorizontal(lipgloss.Top, banner, right)
 		}
 		content += "\n" + lipgloss.Place(d.width, bannerHeight, lipgloss.Left, lipgloss.Top, banner) + "\n"
 	}
