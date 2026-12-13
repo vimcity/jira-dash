@@ -1182,7 +1182,7 @@ func (d *Dashboard) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 
 		case "i":
-			// Open the jira-notify activity inbox (work-laptop feature)
+			// Open the activity inbox (work-laptop feature)
 			if notify.PersonalMachine() {
 				return d, nil
 			}

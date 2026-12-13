@@ -12,7 +12,7 @@ import (
 	"github.com/vimcity/jira-dash/internal/ui/styles"
 )
 
-// InboxModal shows the jira-notify cache (activity on assigned/watched
+// InboxModal shows the notify cache (activity on assigned/watched
 // issues) with per-item read state. Read actions write straight back to the
 // shared cache so the Rex inbox menu stays in sync.
 type InboxModal struct {
@@ -62,7 +62,7 @@ func (m *InboxModal) SetSize(width, height int) {
 	m.height = height
 }
 
-// Reload re-reads inbox.json from disk (picks up background jira-notify runs).
+// Reload re-reads inbox.json from disk (picks up refresh results).
 func (m *InboxModal) Reload() {
 	m.reload()
 	m.cursor = min(m.cursor, max(0, len(m.items())-1))
@@ -436,7 +436,7 @@ func (m *InboxModal) View() string {
 	} else if m.loadErr != "" {
 		lines = append(lines,
 			lipgloss.NewStyle().Foreground(styles.ColorRed).Render("inbox unavailable: "+m.loadErr),
-			lipgloss.NewStyle().Foreground(styles.ColorSubtext).Render("run: jira-notify fetch"))
+			lipgloss.NewStyle().Foreground(styles.ColorSubtext).Render("press r to retry the refresh"))
 	} else if len(m.items()) == 0 {
 		lines = append(lines,
 			lipgloss.NewStyle().Foreground(styles.ColorGreen).Render("All clear — no new activity since you last looked"),
