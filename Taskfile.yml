@@ -25,7 +25,7 @@ tasks:
       - task: dev
 
   tui:
-    desc: "Run TUI binary only (expects .env in repo root)"
+    desc: "Run the Jira TUI using environment configuration"
     cmd: '{{.BIN_DIR}}/jira-tui'
 
   build:

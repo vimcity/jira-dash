@@ -21,7 +21,7 @@ location documented in the README.
 
 ## Configuration
 
-- Jira credentials: `JIRA_URL`, `JIRA_EMAIL`, `JIRA_API_TOKEN`
+- Jira credentials: `JIRA_URL`, `JIRA_EMAIL`, `JIRA_TOKEN`
 - Project and Jira schema settings: see `.env.example`
 - Keybindings: `tui/config/keybindings.json` or `JIRA_TUI_KEYBINDINGS_FILE`
 - Optional app parsing and refresh settings: see `.env.example`

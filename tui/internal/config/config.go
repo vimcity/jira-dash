@@ -30,8 +30,13 @@ type Config struct {
 	JiraFlaggedField         string
 }
 
-// LoadDotEnv loads .env from the current working directory; only sets keys that are unset.
+// LoadDotEnv loads the configured env file, or .env from the current or parent directory.
+// Existing process environment variables take precedence.
 func LoadDotEnv() {
+	if path := strings.TrimSpace(os.Getenv("JIRA_TUI_ENV_FILE")); path != "" {
+		LoadDotEnvFile(path)
+		return
+	}
 	for _, path := range []string{".env", "../.env"} {
 		LoadDotEnvFile(path)
 	}
@@ -81,9 +86,12 @@ func fromEnv(requireProject bool) (*Config, error) {
 	if email == "" {
 		return nil, fmt.Errorf("JIRA_EMAIL is required")
 	}
-	token := os.Getenv("JIRA_API_TOKEN")
+	token := os.Getenv("JIRA_TOKEN")
 	if token == "" {
-		return nil, fmt.Errorf("JIRA_API_TOKEN is required")
+		token = os.Getenv("JIRA_API_TOKEN")
+	}
+	if token == "" {
+		return nil, fmt.Errorf("JIRA_TOKEN or JIRA_API_TOKEN is required")
 	}
 	project := strings.TrimSpace(os.Getenv("JIRA_PROJECT_KEY"))
 	if project == "" && requireProject {

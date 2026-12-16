@@ -11,7 +11,7 @@ A keyboard-driven Jira terminal UI with one shared issue table driven by saved a
 - Vim-style navigation (j/k, u/d, g/G, h/l) and Catppuccin-style theming
 - Shared saved-query table with inline filters, JQL history, and named pinned views
 - Issue detail: summary, description, points, labels, fix versions, subtasks, comments, status, assignee
-- Loads configuration from a **repository-root** `.env` (see `.env.example`)
+- Loads configuration from `JIRA_TUI_ENV_FILE` when set, otherwise `.env` from the current directory and then the parent. Existing process variables take precedence.
 
 ---
 
@@ -31,7 +31,7 @@ A keyboard-driven Jira terminal UI with one shared issue table driven by saved a
    cp .env.example .env
    ```
 
-   Set at least: `JIRA_URL`, `JIRA_EMAIL`, `JIRA_API_TOKEN`, `JIRA_PROJECT_KEY`. Optional: `JIRA_AUTH_TYPE` (`auto`, `bearer`, or `basic`), `JIRA_BOARD_ID`, and instance-specific custom field IDs — see comments in `.env.example`.
+   Set at least: `JIRA_URL`, `JIRA_EMAIL`, `JIRA_TOKEN`, `JIRA_PROJECT_KEY`. Optional: `JIRA_AUTH_TYPE` (`auto`, `bearer`, or `basic`), `JIRA_BOARD_ID`, and instance-specific custom field IDs — see comments in `.env.example`.
 
 2. **Build and run**
 
@@ -41,7 +41,7 @@ A keyboard-driven Jira terminal UI with one shared issue table driven by saved a
    task run
    ```
 
-   `task run` builds `./bin/jira-tui`, runs it from the repository root, and uses `.env` from that root directory. If `JIRA_BACKEND_URL` is set, the TUI uses that HTTP API instead of the embedded server.
+   `task run` builds `~/.local/bin/jira-tui` and runs it from the repository root. `JIRA_TUI_ENV_FILE` selects the main env file; otherwise `.env` is loaded from the current directory and then its parent. Existing process variables take precedence. If `JIRA_BACKEND_URL` is set, the TUI uses that HTTP API instead of the embedded server.
 
 ---
 
