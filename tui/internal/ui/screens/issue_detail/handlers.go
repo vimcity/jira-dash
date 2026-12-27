@@ -602,6 +602,10 @@ func (d *IssueDetail) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			d.wantsClose = true
 			return d, nil
+		case "y":
+			if d.issue != nil {
+				return d, copyToClipboard(d.apiClient.IssueURL(d.issue.Key))
+			}
 		case "c":
 			if d.activeTab == "linked" && d.issue != nil {
 				return d, copyToClipboard(d.issue.Key)

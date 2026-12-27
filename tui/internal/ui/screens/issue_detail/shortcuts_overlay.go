@@ -23,6 +23,7 @@ func (d *IssueDetail) shortcutHelpLines() []string {
 		"",
 		lipgloss.NewStyle().Bold(true).Foreground(styles.ColorTeal).Render("Details tab"),
 		"  enter       Open current issue in browser",
+		"  y           Copy current issue link",
 		"  c           Add comment",
 		"  K           Clone issue",
 		"  E / P       Edit title / story points",
