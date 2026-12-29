@@ -108,6 +108,9 @@ nav a:hover,
   align-items: center;
   gap: 8px;
 }
+.github-link svg {
+  flex: none;
+}
 .hero {
   padding-top: 64px;
 }
@@ -155,30 +158,21 @@ h1 > span {
 .hero-actions {
   margin-top: 26px;
 }
-.button {
-  font-size: 14px;
-  font-weight: 600;
+.setup-link {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 28px;
-  min-height: 46px;
-  padding: 0 23px;
-  border: 1px solid transparent;
-  border-radius: 6px;
-  transition:
-    background 0.2s,
-    transform 0.2s;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid #7a8aa0;
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
 }
-.button:hover {
-  transform: translateY(-2px);
-}
-.button-primary {
-  background: var(--blue);
-  color: white;
-}
-.button-primary:hover {
-  background: #1e40af;
+.setup-link:hover {
+  border-color: var(--blue);
+  color: var(--blue);
 }
 .hero-footnote {
   font-family: var(--mono);
