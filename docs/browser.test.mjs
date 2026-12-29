@@ -237,8 +237,10 @@ test("actual TUI recording playback, assets, accessibility, and responsive layou
         .getByRole("navigation", { name: "Main navigation" })
         .getByRole("link", { name: "GitHub", exact: true });
       assert.equal(await github.getAttribute("href"), "https://github.com/vimcity/jira-dash");
-      assert.ok(await github.locator("svg").isVisible());
-      await staticPage.getByRole("link", { name: "Build from source", exact: true }).click();
+      assert.equal(await github.locator("img").evaluate((img) => img.naturalWidth), 16);
+      const install = staticPage.getByRole("link", { name: "Install", exact: true });
+      assert.equal((await install.textContent()).trim(), "Install");
+      await install.click();
       await staticPage.waitForURL(`${base}/#get-started`);
       assert.match(
         await staticPage.locator("#get-started").textContent(),

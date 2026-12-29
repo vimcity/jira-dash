@@ -41,4 +41,6 @@ set the repository's **About → Website** to `https://vimcity.github.io/jira-da
 ## Credits
 
 [asciinema player](vendor/asciinema-player/README.md) (Apache-2.0) and a subset
-of JetBrainsMono Nerd Font ([SIL OFL](assets/fonts/OFL.txt)).
+of JetBrainsMono Nerd Font ([SIL OFL](assets/fonts/OFL.txt)). The GitHub mark is
+from [Primer Octicons](https://github.com/primer/octicons/blob/v19.15.3/icons/mark-github-16.svg)
+([MIT](assets/github-mark.LICENSE)).
