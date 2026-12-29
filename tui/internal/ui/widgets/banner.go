@@ -16,15 +16,15 @@ import (
 var embeddedBanner string
 
 const (
-	jiraTuiBannerMinWidth = 72
-	bannerSectionSep      = "\n---\n"
-	bannerPartSep         = "    "
+	jiraDashBannerMinWidth = 72
+	bannerSectionSep       = "\n---\n"
+	bannerPartSep          = "    "
 )
 
 var (
 	bannerOnce  sync.Once
 	bannerJira  []string
-	bannerTui   []string
+	bannerDash  []string
 	bannerError error
 )
 
@@ -35,12 +35,12 @@ func loadBannerLines() ([]string, []string, error) {
 			bannerError = err
 			return
 		}
-		bannerJira, bannerTui, bannerError = parseBannerContent(data)
+		bannerJira, bannerDash, bannerError = parseBannerContent(data)
 		if bannerError != nil {
 			bannerError = fmt.Errorf("parse %s: %w", source, bannerError)
 		}
 	})
-	return bannerJira, bannerTui, bannerError
+	return bannerJira, bannerDash, bannerError
 }
 
 // readBannerData loads banner.txt from disk when present, otherwise uses the
@@ -100,14 +100,14 @@ func parseBannerContent(data string) ([]string, []string, error) {
 	}
 
 	jira := nonEmptyLines(parts[0])
-	tui := nonEmptyLines(parts[1])
-	if len(jira) == 0 || len(tui) == 0 {
+	dash := nonEmptyLines(parts[1])
+	if len(jira) == 0 || len(dash) == 0 {
 		return nil, nil, fmt.Errorf("banner sections must not be empty")
 	}
-	if len(jira) != len(tui) {
-		return nil, nil, fmt.Errorf("banner jira/tui line count mismatch")
+	if len(jira) != len(dash) {
+		return nil, nil, fmt.Errorf("banner jira/dash line count mismatch")
 	}
-	return jira, tui, nil
+	return jira, dash, nil
 }
 
 func nonEmptyLines(text string) []string {
@@ -122,35 +122,35 @@ func nonEmptyLines(text string) []string {
 	return out
 }
 
-// RenderJiraTuiBanner renders a left-aligned block-letter banner for the dashboard header.
-func RenderJiraTuiBanner(terminalWidth int) string {
-	if terminalWidth > 0 && terminalWidth < jiraTuiBannerMinWidth {
+// RenderJiraDashBanner renders a left-aligned block-letter banner for the dashboard header.
+func RenderJiraDashBanner(terminalWidth int) string {
+	if terminalWidth > 0 && terminalWidth < jiraDashBannerMinWidth {
 		jira := lipgloss.NewStyle().
 			Bold(true).
 			Foreground(styles.ColorBlue).
-			Render("  jira")
-		tui := lipgloss.NewStyle().
+			Render("  Jira")
+		dash := lipgloss.NewStyle().
 			Bold(true).
 			Foreground(styles.ColorGreen).
-			Render("-tui")
-		return jira + tui
+			Render(" Dash")
+		return jira + dash
 	}
 
-	jiraLines, tuiLines, err := loadBannerLines()
+	jiraLines, dashLines, err := loadBannerLines()
 	if err != nil || len(jiraLines) == 0 {
 		return ""
 	}
 
 	jiraStyle := lipgloss.NewStyle().Foreground(styles.ColorBlue).Bold(true)
-	tuiStyle := lipgloss.NewStyle().Foreground(styles.ColorGreen).Bold(true)
+	dashStyle := lipgloss.NewStyle().Foreground(styles.ColorGreen).Bold(true)
 
 	var styled []string
 	for i := range jiraLines {
-		line := jiraLines[i] + bannerPartSep + tuiLines[i]
+		line := jiraLines[i] + bannerPartSep + dashLines[i]
 		if strings.TrimSpace(line) == "" {
 			continue
 		}
-		rendered := jiraStyle.Render(jiraLines[i]) + bannerPartSep + tuiStyle.Render(tuiLines[i])
+		rendered := jiraStyle.Render(jiraLines[i]) + bannerPartSep + dashStyle.Render(dashLines[i])
 		styled = append(styled, rendered)
 	}
 

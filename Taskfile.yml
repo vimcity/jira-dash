@@ -1,6 +1,6 @@
 version: '3'
 
-# Jira TUI — https://taskfile.dev
+# Jira Dash — https://taskfile.dev
 # Run tasks from the repository root (go.work includes ./tui).
 
 vars:
@@ -25,7 +25,7 @@ tasks:
       - task: dev
 
   tui:
-    desc: "Run the installed Jira TUI"
+    desc: "Run the installed Jira Dash"
     cmd: '{{.BIN_DIR}}/jira-tui'
 
   build:

@@ -1675,7 +1675,7 @@ func (d *Dashboard) View() string {
 		content += styles.Error.Render(fmt.Sprintf("Dashboard query error: %v", d.profileLoadError)) + "\n"
 	}
 
-	banner := widgets.RenderJiraTuiBanner(d.width)
+	banner := widgets.RenderJiraDashBanner(d.width)
 	if banner != "" {
 		bannerHeight := lipgloss.Height(banner)
 		welcome := strings.TrimSpace(d.currentUserName())

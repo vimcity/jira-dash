@@ -9,17 +9,17 @@ import (
 )
 
 func TestParseBannerContent(t *testing.T) {
-	jira, tui, err := parseBannerContent(embeddedBanner)
+	jira, dash, err := parseBannerContent(embeddedBanner)
 	if err != nil {
 		t.Fatalf("parse embedded banner: %v", err)
 	}
-	if len(jira) != 6 || len(tui) != 6 {
-		t.Fatalf("expected 6 banner lines, got jira=%d tui=%d", len(jira), len(tui))
+	if len(jira) != 6 || len(dash) != 6 {
+		t.Fatalf("expected 6 banner lines, got jira=%d dash=%d", len(jira), len(dash))
 	}
 }
 
-func TestRenderJiraTuiBannerWide(t *testing.T) {
-	out := RenderJiraTuiBanner(120)
+func TestRenderJiraDashBannerWide(t *testing.T) {
+	out := RenderJiraDashBanner(120)
 	if !strings.Contains(out, "██████") {
 		t.Fatal("expected block banner content")
 	}
@@ -28,28 +28,28 @@ func TestRenderJiraTuiBannerWide(t *testing.T) {
 	}
 }
 
-func TestRenderJiraTuiBannerNarrow(t *testing.T) {
-	out := RenderJiraTuiBanner(60)
-	if out != "  jira-tui" {
+func TestRenderJiraDashBannerNarrow(t *testing.T) {
+	out := RenderJiraDashBanner(60)
+	if out != "  Jira Dash" {
 		t.Fatalf("narrow fallback = %q", out)
 	}
 }
 
-func TestRenderJiraTuiBannerUsesEmbeddedBanner(t *testing.T) {
-	jira, tui, err := parseBannerContent(embeddedBanner)
+func TestRenderJiraDashBannerUsesEmbeddedBanner(t *testing.T) {
+	jira, dash, err := parseBannerContent(embeddedBanner)
 	if err != nil {
 		t.Fatalf("parse embedded banner: %v", err)
 	}
 
 	jiraStyle := lipgloss.NewStyle().Foreground(styles.ColorBlue).Bold(true)
-	tuiStyle := lipgloss.NewStyle().Foreground(styles.ColorGreen).Bold(true)
+	dashStyle := lipgloss.NewStyle().Foreground(styles.ColorGreen).Bold(true)
 
 	var expected []string
 	for i := range jira {
-		expected = append(expected, jiraStyle.Render(jira[i])+bannerPartSep+tuiStyle.Render(tui[i]))
+		expected = append(expected, jiraStyle.Render(jira[i])+bannerPartSep+dashStyle.Render(dash[i]))
 	}
 	want := strings.Join(expected, "\n")
-	got := RenderJiraTuiBanner(120)
+	got := RenderJiraDashBanner(120)
 	if got != want {
 		t.Fatalf("rendered banner does not match embedded banner.txt:\nwant:\n%s\ngot:\n%s", want, got)
 	}

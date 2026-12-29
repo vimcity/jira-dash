@@ -112,7 +112,7 @@ func (h *Help) View() string {
 }
 
 func (h *Help) renderHeader() string {
-	title := styles.Title.Render(" Jira TUI - " + h.scopeTitle())
+	title := styles.Title.Render(" Jira Dash - " + h.scopeTitle())
 	subtitle := styles.Subtle.Render("Type to filter • backspace delete • ctrl+u clear • j/k or ↑/↓ scroll")
 	filterValue := h.filter
 	if filterValue == "" {

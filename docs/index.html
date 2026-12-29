@@ -9,12 +9,12 @@
       content="An independent, keyboard-first Jira terminal UI. Browse saved JQL views, edit issues, and check activity. See the real app in a recorded demo."
     />
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="Jira TUI — Jira in your terminal" />
+    <meta property="og:title" content="Jira Dash — Jira in your terminal" />
     <meta
       property="og:description"
       content="An independent, keyboard-first Jira terminal UI with saved JQL views, issue editing, and an activity inbox. Watch the real app."
     />
-    <meta property="og:site_name" content="Jira TUI" />
+    <meta property="og:site_name" content="Jira Dash" />
     <meta property="og:url" content="https://vimcity.github.io/jira-dash/" />
     <meta
       property="og:image"
@@ -25,10 +25,10 @@
     <meta property="og:image:height" content="630" />
     <meta
       property="og:image:alt"
-      content="Jira TUI — Jira in your terminal. An actual app capture with fictional Nova issues."
+      content="Jira Dash — Jira in your terminal. An actual app capture with fictional Nova issues."
     />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Jira TUI — Jira in your terminal" />
+    <meta name="twitter:title" content="Jira Dash — Jira in your terminal" />
     <meta
       name="twitter:description"
       content="An independent, keyboard-first Jira terminal UI. Saved JQL views, issue editing, and activity in one terminal."
@@ -39,9 +39,9 @@
     />
     <meta
       name="twitter:image:alt"
-      content="Jira TUI — Jira in your terminal. An actual app capture with fictional Nova issues."
+      content="Jira Dash — Jira in your terminal. An actual app capture with fictional Nova issues."
     />
-    <title>Jira TUI — Jira in your terminal</title>
+    <title>Jira Dash — Jira in your terminal</title>
     <link rel="canonical" href="https://vimcity.github.io/jira-dash/" />
     <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="./styles.css" />
@@ -49,7 +49,7 @@
       {
         "@context": "https://schema.org",
         "@type": "SoftwareApplication",
-        "name": "Jira TUI",
+        "name": "Jira Dash",
         "applicationCategory": "DeveloperApplication",
         "operatingSystem": "macOS, Linux, Windows (Go build)",
         "description": "A keyboard-driven Jira terminal UI with saved JQL views, issue details, and a cache-backed activity inbox.",
@@ -70,7 +70,7 @@
   <body>
     <a class="skip-link" href="#main">Skip to content</a>
     <header class="site-header wrap">
-      <a class="wordmark" href="#" aria-label="Jira TUI home">
+      <a class="wordmark" href="#" aria-label="Jira Dash home">
         <svg
           class="brand-mark"
           viewBox="0 0 32 32"
@@ -98,7 +98,7 @@
           />
           <path d="M7 17h4v3H7z" fill="#5eead4" />
         </svg>
-        Jira TUI
+        Jira Dash
       </a>
       <nav aria-label="Main navigation">
         <a href="#features">Features</a>
@@ -111,15 +111,14 @@
       <section class="hero wrap" aria-labelledby="hero-title">
         <div class="hero-top">
           <div class="hero-heading">
-            <div class="eyebrow">
-              KEYBOARD-FIRST JIRA
-            </div>
-            <h1 id="hero-title">Jira, in your<br /><span>terminal.</span></h1>
+            <div class="eyebrow">KEYBOARD-FIRST JIRA CLIENT</div>
+            <h1 id="hero-title">Jira <span>Dash</span></h1>
           </div>
           <div class="hero-copy">
             <p>Keep everyday Jira work a few keystrokes away.</p>
             <p class="hero-description">
-              Find issues, make updates, and check activity without leaving your terminal.
+              Find issues, assign subtasks, and check activity without leaving
+              your terminal.
             </p>
             <div class="hero-actions">
               <a class="button button-primary" href="#get-started">
@@ -133,11 +132,11 @@
         </div>
         <div class="demo-heading" id="demo">
           <span>WATCH THE DEMO</span>
-          <span>Real app · Fictional data</span>
+          <span id="demo-detail">Real app · Fictional data</span>
         </div>
         <section
           class="recording-window"
-          aria-label="Recording of the actual Jira TUI with fictional data"
+          aria-label="Jira Dash demo with fictional data"
         >
           <div class="terminal-chrome">
             <div class="traffic-lights" aria-hidden="true">
@@ -153,7 +152,7 @@
             <img
               class="recording-poster"
               src="./assets/terminal-preview.png"
-              alt="Actual Jira TUI: ASCII JIRA TUI banner, horizontal saved-view tabs, and a bordered issue table with fictional Nova issues."
+              alt="Actual Jira Dash: ASCII JIRA DASH banner, horizontal saved-view tabs, and a bordered issue table with fictional Nova issues."
               width="1200"
               height="611"
             />
@@ -207,8 +206,27 @@
           <h2 id="features-title">Features</h2>
         </div>
         <div class="feature-grid">
+          <article class="feature-card feature-teal">
+            <div class="card-number">01 / SUBTASKS</div>
+            <h3>Assign subtasks in place</h3>
+            <p>
+              Open subtasks with <kbd>s</kbd> from an issue. Press <kbd>a</kbd>
+              to search Jira’s assignable users and pick a person.
+            </p>
+            <a
+              class="feature-capture"
+              href="./assets/subtask-assignee.png"
+              aria-label="Enlarge subtask assignee picker"
+              ><img
+                src="./assets/subtask-assignee.png"
+                alt="The assignee autocomplete filtered to Morgan Bell inside the subtasks modal."
+                loading="lazy"
+                width="1200"
+                height="611"
+            /></a>
+          </article>
           <article class="feature-card">
-            <div class="card-number">01 / JQL</div>
+            <div class="card-number">02 / JQL</div>
             <h3>Run and save queries</h3>
             <p>
               Run Jira Query Language (JQL) searches, recall past queries, and
@@ -220,14 +238,14 @@
               aria-label="Enlarge actual JQL editor capture"
               ><img
                 src="./assets/query.png"
-                alt="The actual Jira TUI JQL dialog overlaid on the issue table, with a query for in-progress Nova issues."
+                alt="The actual Jira Dash JQL dialog overlaid on the issue table, with a query for in-progress Nova issues."
                 loading="lazy"
                 width="1200"
                 height="611"
             /></a>
           </article>
           <article class="feature-card feature-blue">
-            <div class="card-number">02 / SAVED VIEWS</div>
+            <div class="card-number">03 / SAVED VIEWS</div>
             <h3>Find the right issue</h3>
             <p>
               Switch saved views with <kbd>t</kbd>, filter the list with
@@ -239,26 +257,7 @@
               aria-label="Enlarge actual saved-view capture"
               ><img
                 src="./assets/views.png"
-                alt="Actual Jira TUI with the Assigned to Me saved-view tab and the filtered issue table."
-                loading="lazy"
-                width="1200"
-                height="611"
-            /></a>
-          </article>
-          <article class="feature-card feature-teal">
-            <div class="card-number">03 / ISSUE DETAILS</div>
-            <h3>Update issues and subtasks</h3>
-            <p>
-              Read comments, edit fields and labels, change status, and manage
-              subtasks from the parent issue.
-            </p>
-            <a
-              class="feature-capture"
-              href="./assets/subtasks.png"
-              aria-label="Enlarge subtask list"
-              ><img
-                src="./assets/subtasks.png"
-                alt="The subtask list for a fictional Jira issue."
+                alt="Actual Jira Dash with the Assigned to Me saved-view tab and the filtered issue table."
                 loading="lazy"
                 width="1200"
                 height="611"
@@ -291,7 +290,7 @@
       >
         <div class="start-copy">
           <div class="eyebrow">BUILD FROM SOURCE</div>
-          <h2 id="start-title">Install Jira TUI</h2>
+          <h2 id="start-title">Install Jira Dash</h2>
           <p>
             Clone the repository, add your Jira settings, then build and run.
           </p>
@@ -331,7 +330,7 @@ go build -trimpath -o bin/jira-tui ./tui/cmd/jira-tui/
       </section>
     </main>
     <footer class="site-footer wrap">
-      <a class="wordmark" href="#" aria-label="Jira TUI home">
+      <a class="wordmark" href="#" aria-label="Jira Dash home">
         <svg
           class="brand-mark"
           viewBox="0 0 32 32"
@@ -359,7 +358,7 @@ go build -trimpath -o bin/jira-tui ./tui/cmd/jira-tui/
           />
           <path d="M7 17h4v3H7z" fill="#5eead4" />
         </svg>
-        Jira TUI
+        Jira Dash
       </a>
       <span>An independent project. Not affiliated with Atlassian.</span>
       <div>

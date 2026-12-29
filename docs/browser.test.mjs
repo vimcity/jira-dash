@@ -97,6 +97,7 @@ test("actual TUI recording playback, assets, accessibility, and responsive layou
       assert.match(await text(), /All Issues/);
       assert.match(await text(), /Polish the onboarding experience/);
       assert.match(await text(), /REPORTER/);
+      assert.equal(await page.locator("h1").textContent(), "Jira Dash");
       assert.equal(
         await page.getByRole("button", { name: "Play", exact: true }).count(),
         1,
@@ -172,6 +173,7 @@ test("actual TUI recording playback, assets, accessibility, and responsive layou
         "views.png",
         "query.png",
         "subtasks.png",
+        "subtask-assignee.png",
         "inbox.png",
         "social-card.png",
         "workflow.cast",
@@ -204,6 +206,13 @@ test("actual TUI recording playback, assets, accessibility, and responsive layou
           true,
           `Overflow at ${width}px`,
         );
+        if (width === 768 || width === 1440) {
+          const tops = await page.locator(".feature-capture").evaluateAll(
+            (captures) => captures.map((capture) => capture.getBoundingClientRect().top),
+          );
+          assert.equal(tops[0], tops[1], `First screenshot row at ${width}px`);
+          assert.equal(tops[2], tops[3], `Second screenshot row at ${width}px`);
+        }
       }
       await accessible();
       await page.setViewportSize({ width: 390, height: 844 });

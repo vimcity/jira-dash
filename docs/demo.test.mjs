@@ -19,6 +19,7 @@ test("the recording is actual application output, not the earlier mockup", () =>
     .map((event) => event[2])
     .join("");
   for (const text of [
+    "██████╗  █████╗ ███████╗██╗  ██╗",
     "All Issues",
     "Assigned to Me",
     "NOVA-128",
@@ -37,6 +38,8 @@ test("the recording is actual application output, not the earlier mockup", () =>
 
 test("asciinema v2 geometry, theme, and ordered output events are valid", () => {
   assert.equal(header.version, 2);
+  assert.match(header.title, /^Jira Dash/);
+  assert.ok(metadata.duration <= 50, "Keep the full walkthrough under 50 seconds");
   assert.equal(header.width, metadata.columns);
   assert.equal(header.height, metadata.rows);
   assert.equal(header.theme.palette.split(":").length, 16);
@@ -62,6 +65,8 @@ test("chapters cover real recorded screens and stay within the recording", () =>
     assert.ok(chapter.description);
     previous = chapter.start;
   }
+  assert.equal(metadata.verifiedEdits.subtask_assign, true);
+  assert.ok(metadata.frames.some((frame) => frame.name === "subtask-assignee"));
   assert.match(metadata.data, /fictional/i);
   assert.match(metadata.reproduce, /record.py --auto/);
 });

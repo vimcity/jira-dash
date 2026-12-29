@@ -6,6 +6,7 @@ try {
   const response = await fetch("./assets/workflow.json");
   if (!response.ok) throw new Error("Recording metadata is unavailable");
   const metadata = await response.json();
+  $("#demo-detail").prepend(`${Math.round(metadata.duration)} sec · `);
   await document.fonts.load('14px "Jira Demo Mono"');
   const chapterButtons = metadata.chapters.map((chapter, index) => {
     const button = document.createElement("button");

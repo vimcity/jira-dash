@@ -461,7 +461,7 @@ h1 > span {
   font-size: 13px;
   line-height: 1.8;
   color: var(--muted);
-  margin: 0;
+  margin: 0 0 26px;
   max-width: 420px;
 }
 kbd {
@@ -471,7 +471,7 @@ kbd {
 }
 .feature-capture {
   display: block;
-  margin-top: 26px;
+  margin-top: auto;
   border: 1px solid #414559;
   border-bottom: 0;
   border-radius: 5px 5px 0 0;
@@ -710,9 +710,7 @@ kbd {
   }
   .feature-card > p {
     font-size: 12px;
-  }
-  .feature-capture {
-    margin-top: 22px;
+    margin-bottom: 22px;
   }
   .get-started {
     grid-template-columns: 1fr;

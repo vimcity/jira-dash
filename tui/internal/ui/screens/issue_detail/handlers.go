@@ -891,6 +891,9 @@ func (d *IssueDetail) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 
 	default:
+		if d.HasSubtasksModal() {
+			return d, d.subtasksModal.UpdateWithMsg(msg)
+		}
 		// Forward unhandled messages to visible widgets FIRST
 		// This is crucial for widgets that need to handle their internal messages
 		// (e.g., autocomplete needs teamMembersLoadedMsg)

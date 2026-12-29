@@ -1,13 +1,13 @@
 {
-  "title": "Jira TUI \u2014 actual application walkthrough",
+  "title": "Jira Dash \u2014 actual application walkthrough",
   "format": "asciicast-v2",
-  "duration": 86,
+  "duration": 47.0,
   "columns": 120,
   "rows": 30,
   "recording": "workflow.cast",
   "data": "Fictional, mutable local API fixtures; no real Jira data or credentials. All recorded writes affect only temporary fixture memory.",
-  "capture": "Real Go application from the checked-out working tree, compiled without fixture-specific UI changes and run in a PTY in Rex. Source commit identifies its base; sourceWorkingTreeDirty declares local changes.",
-  "sourceCommit": "e61ef4659bc931ca9f4871239bcfad7cd5402f42",
+  "capture": "Real Go application from the checked-out working tree, compiled without fixture-specific UI changes and run in a PTY, with automated playback at twice the recorded pace. Source commit identifies its base; sourceWorkingTreeDirty declares local changes.",
+  "sourceCommit": "d3ef4072960218725a15c5923c2558b18ccab636",
   "sourceWorkingTreeDirty": true,
   "reproduce": "python3 docs/demo/record.py --auto",
   "chapters": [
@@ -18,43 +18,49 @@
       "screen": "All Issues"
     },
     {
-      "start": 5.5,
+      "start": 2.75,
       "title": "Filtering",
       "description": "Type in Find to narrow the visible issues, then open the matching issue.",
       "screen": "Find"
     },
     {
-      "start": 11.5,
+      "start": 5.75,
       "title": "Edit a ticket",
       "description": "Edit the issue title and save it through the local fixture API.",
       "screen": "Edit Title"
     },
     {
-      "start": 17.5,
+      "start": 8.75,
       "title": "Pickers & fields",
       "description": "Search and save labels and components, then use Jira field metadata to change priority and story points.",
       "screen": "Edit Labels"
     },
     {
-      "start": 45.5,
+      "start": 22.75,
       "title": "Subtasks",
-      "description": "Rename an existing child and create a new subtask without leaving the parent issue.",
+      "description": "Rename, assign, and create subtasks without leaving the parent issue.",
       "screen": "Subtasks for NOVA-128"
     },
     {
-      "start": 64.5,
+      "start": 27.5,
+      "title": "Assign a subtask",
+      "description": "Filter assignable users, autocomplete the name with Tab, and confirm with Enter.",
+      "screen": "Morgan Bell (@morgan bell)"
+    },
+    {
+      "start": 36.25,
       "title": "JQL",
       "description": "Run an ad-hoc query over the updated fixture issues.",
       "screen": "JQL"
     },
     {
-      "start": 70.5,
+      "start": 39.25,
       "title": "Activity inbox",
       "description": "Read the seeded fictional activity and mark it read.",
       "screen": "Notifications"
     },
     {
-      "start": 76.5,
+      "start": 42.25,
       "title": "Themes",
       "description": "Switch to Catppuccin Latte and back without losing the current view.",
       "screen": "Theme / Appearance"
@@ -63,92 +69,102 @@
   "frames": [
     {
       "name": "terminal-preview",
-      "time": 0.7,
+      "time": 0.35,
       "contains": "All Issues"
     },
     {
       "name": "views",
-      "time": 4.5,
+      "time": 2.25,
       "contains": "Assigned to Me"
     },
     {
       "name": "filter",
-      "time": 7,
+      "time": 3.5,
       "contains": "onboarding"
     },
     {
       "name": "detail",
-      "time": 11,
+      "time": 5.0,
       "contains": "Description"
     },
     {
       "name": "title-editor",
-      "time": 13,
+      "time": 6.5,
       "contains": "ready for review"
     },
     {
       "name": "labels",
-      "time": 21,
+      "time": 10.25,
       "contains": "Edit Labels"
     },
     {
       "name": "components",
-      "time": 27,
+      "time": 13.75,
       "contains": "Edit Components"
     },
     {
       "name": "field-picker",
-      "time": 32,
+      "time": 16.0,
       "contains": "Edit fields"
     },
     {
       "name": "priority-picker",
-      "time": 35,
+      "time": 17.5,
       "contains": "Edit Priority"
     },
     {
       "name": "points-editor",
-      "time": 41,
+      "time": 20.5,
       "contains": "Edit Story Points"
     },
     {
       "name": "subtasks",
-      "time": 46,
+      "time": 23.0,
       "contains": "Subtasks for NOVA-128"
     },
     {
       "name": "subtask-rename",
-      "time": 49,
+      "time": 24.5,
       "contains": "Rename subtask:"
     },
     {
+      "name": "subtask-assignee",
+      "time": 27.5,
+      "contains": "Morgan Bell (@morgan bell)"
+    },
+    {
+      "name": "subtask-assigned",
+      "time": 29.0,
+      "contains": "@Morgan Bell"
+    },
+    {
       "name": "subtask-create",
-      "time": 54,
+      "time": 31.0,
       "contains": "Create new subtask:"
     },
     {
       "name": "comments",
-      "time": 60,
+      "time": 34.0,
       "contains": "Comments"
     },
     {
       "name": "query",
-      "time": 67,
+      "time": 37.5,
       "contains": "status = \"In Progress\""
     },
     {
       "name": "inbox",
-      "time": 72,
+      "time": 40.0,
       "contains": "Notifications"
     },
     {
       "name": "theme-picker",
-      "time": 76.5,
+      "time": 42.25,
       "contains": "Catppuccin Latte"
     },
     {
       "name": "light-theme",
-      "time": 80,
+      "time": 44.0,
       "contains": "Theme saved: Catppuccin Latte"
     }
   ],
@@ -159,6 +175,7 @@
     "priority": true,
     "story_points": true,
     "subtask_rename": true,
+    "subtask_assign": true,
     "subtask_create": true
   }
 }

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Record the real Jira TUI against an isolated, mutable fictional API.
+"""Record the real Jira Dash against an isolated, mutable fictional API.
 
 No real Jira credentials, user configuration, or existing caches reach the app.
 The automated tour verifies its edits before replacing the published recording.
@@ -26,10 +26,12 @@ import tty
 from fixtures import make_fixture_server
 
 ROOT = Path(__file__).resolve().parents[2]
-DURATION = 86
+DURATION = 94
+PLAYBACK_RATE = 2
 TITLE_SUFFIX = " — ready for review"
 SUBTASK_SUFFIX = " — reviewed"
 NEW_SUBTASK = "Verify keyboard navigation"
+SUBTASK_ASSIGNEE = "morgan bell"
 
 
 def chapter(start, title, description, screen):
@@ -43,7 +45,7 @@ def chapter(start, title, description, screen):
 
 CHAPTERS = [
     chapter(
-        0.5,
+        1,
         "Saved views",
         "Navigate the actual shared issue table and switch to Assigned to Me.",
         "All Issues",
@@ -69,18 +71,24 @@ CHAPTERS = [
     chapter(
         45.5,
         "Subtasks",
-        "Rename an existing child and create a new subtask without leaving the parent issue.",
+        "Rename, assign, and create subtasks without leaving the parent issue.",
         "Subtasks for NOVA-128",
     ),
-    chapter(64.5, "JQL", "Run an ad-hoc query over the updated fixture issues.", "JQL"),
     chapter(
-        70.5,
+        55,
+        "Assign a subtask",
+        "Filter assignable users, autocomplete the name with Tab, and confirm with Enter.",
+        "Morgan Bell (@morgan bell)",
+    ),
+    chapter(72.5, "JQL", "Run an ad-hoc query over the updated fixture issues.", "JQL"),
+    chapter(
+        78.5,
         "Activity inbox",
         "Read the seeded fictional activity and mark it read.",
         "Notifications",
     ),
     chapter(
-        76.5,
+        84.5,
         "Themes",
         "Switch to Catppuccin Latte and back without losing the current view.",
         "Theme / Appearance",
@@ -99,12 +107,14 @@ FRAMES = [
     {"name": "points-editor", "time": 41, "contains": "Edit Story Points"},
     {"name": "subtasks", "time": 46, "contains": "Subtasks for NOVA-128"},
     {"name": "subtask-rename", "time": 49, "contains": "Rename subtask:"},
-    {"name": "subtask-create", "time": 54, "contains": "Create new subtask:"},
-    {"name": "comments", "time": 60, "contains": "Comments"},
-    {"name": "query", "time": 67, "contains": 'status = "In Progress"'},
-    {"name": "inbox", "time": 72, "contains": "Notifications"},
-    {"name": "theme-picker", "time": 76.5, "contains": "Catppuccin Latte"},
-    {"name": "light-theme", "time": 80, "contains": "Theme saved: Catppuccin Latte"},
+    {"name": "subtask-assignee", "time": 55, "contains": "Morgan Bell (@morgan bell)"},
+    {"name": "subtask-assigned", "time": 58, "contains": "@Morgan Bell"},
+    {"name": "subtask-create", "time": 62, "contains": "Create new subtask:"},
+    {"name": "comments", "time": 68, "contains": "Comments"},
+    {"name": "query", "time": 75, "contains": 'status = "In Progress"'},
+    {"name": "inbox", "time": 80, "contains": "Notifications"},
+    {"name": "theme-picker", "time": 84.5, "contains": "Catppuccin Latte"},
+    {"name": "light-theme", "time": 88, "contains": "Theme saved: Catppuccin Latte"},
 ]
 
 
@@ -140,25 +150,29 @@ def automated_keys():
         (47, b"r"),
         (48, b"\x05" + SUBTASK_SUFFIX.encode()),
         (50, b"\r"),
-        (52, b"\x1b[B\x1b[B\r"),
-        (53, NEW_SUBTASK.encode()),
-        (55, b"\r"),
-        (58, b"\x1b"),
-        (59, b"\x04"),
-        (62, b"\x1b"),
-        (63, b"x"),
-        (64, b"J"),
-        (66, b'project = NOVA AND status = "In Progress" ORDER BY updated DESC'),
-        (68, b"\r"),
-        (70, b"i"),
-        (73, b"a"),
-        (74, b"\x1b"),
-        (76, b"\x14"),
-        (77, b"latte"),
-        (78, b"\r"),
-        (81, b"\x14"),
-        (82, b"frappe"),
-        (83, b"\r"),
+        (52, b"a"),
+        (53, b"morg"),
+        (54.5, b"\t"),
+        (56, b"\r"),
+        (60, b"\x1b[B\x1b[B\r"),
+        (61, NEW_SUBTASK.encode()),
+        (63, b"\r"),
+        (66, b"\x1b"),
+        (67, b"\x04"),
+        (70, b"\x1b"),
+        (71, b"x"),
+        (72, b"J"),
+        (74, b'project = NOVA AND status = "In Progress" ORDER BY updated DESC'),
+        (76, b"\r"),
+        (78, b"i"),
+        (81, b"a"),
+        (82, b"\x1b"),
+        (84, b"\x14"),
+        (85, b"latte"),
+        (86, b"\r"),
+        (89, b"\x14"),
+        (90, b"frappe"),
+        (91, b"\r"),
     ]
     # The generic field-list search accepts individual key events, not a paste.
     steps.extend((33 + index * 0.1, char.encode()) for index, char in enumerate("prio"))
@@ -177,6 +191,13 @@ def verify_edits(before, after):
             key in after and after[key]["summary"] == issue["summary"] + SUBTASK_SUFFIX
             for key, issue in before.items()
             if issue.get("parent_key") == "NOVA-128"
+        ),
+        "subtask_assign": any(
+            key in after
+            and (original.get("assignee") or {}).get("name") != SUBTASK_ASSIGNEE
+            and (after[key].get("assignee") or {}).get("name") == SUBTASK_ASSIGNEE
+            for key, original in before.items()
+            if original.get("parent_key") == "NOVA-128"
         ),
         "subtask_create": any(
             issue["summary"] == NEW_SUBTASK and issue.get("parent_key") == "NOVA-128"
@@ -234,19 +255,21 @@ def seed_notifications(server, directory):
 
 def write_metadata(output, header, checks):
     metadata = {
-        "title": "Jira TUI — actual application walkthrough",
+        "title": "Jira Dash — actual application walkthrough",
         "format": "asciicast-v2",
-        "duration": DURATION,
+        "duration": DURATION / PLAYBACK_RATE,
         "columns": header["width"],
         "rows": header["height"],
         "recording": output.name,
         "data": "Fictional, mutable local API fixtures; no real Jira data or credentials. All recorded writes affect only temporary fixture memory.",
-        "capture": "Real Go application from the checked-out working tree, compiled without fixture-specific UI changes and run in a PTY in Rex. Source commit identifies its base; sourceWorkingTreeDirty declares local changes.",
+        "capture": "Real Go application from the checked-out working tree, compiled without fixture-specific UI changes and run in a PTY, with automated playback at twice the recorded pace. Source commit identifies its base; sourceWorkingTreeDirty declares local changes.",
         "sourceCommit": header["source"]["commit"],
         "sourceWorkingTreeDirty": header["source"]["working_tree_dirty"],
         "reproduce": "python3 docs/demo/record.py --auto",
-        "chapters": CHAPTERS,
-        "frames": FRAMES,
+        "chapters": [
+            {**item, "start": item["start"] / PLAYBACK_RATE} for item in CHAPTERS
+        ],
+        "frames": [{**item, "time": item["time"] / PLAYBACK_RATE} for item in FRAMES],
         "verifiedEdits": checks,
     }
     output.with_suffix(".json").write_text(json.dumps(metadata, indent=2) + "\n")
@@ -293,7 +316,7 @@ def record(output, cols, rows, automated=False):
             "version": 2,
             "width": cols,
             "height": rows,
-            "title": "Jira TUI — real application recording, fictional NOVA fixture data",
+            "title": "Jira Dash — real application recording, fictional NOVA fixture data",
             "env": {"TERM": "xterm-256color"},
             "theme": {
                 "fg": "#c6d0f5",
@@ -334,7 +357,9 @@ def record(output, cols, rows, automated=False):
                             os.write(fd, script.pop(0)[1])
                         if elapsed >= DURATION:
                             checks = verify_edits(before, server.fixture.snapshot())
-                            cast.write(json.dumps([DURATION, "o", ""]) + "\n")
+                            cast.write(
+                                json.dumps([DURATION / PLAYBACK_RATE, "o", ""]) + "\n"
+                            )
                             break
                     ready, _, _ = select.select([fd, sys.stdin], [], [], 0.02)
                     ended = False
@@ -353,7 +378,11 @@ def record(output, cols, rows, automated=False):
                             cast.write(
                                 json.dumps(
                                     [
-                                        round(time.monotonic() - start, 4),
+                                        round(
+                                            elapsed
+                                            / (PLAYBACK_RATE if automated else 1),
+                                            4,
+                                        ),
                                         "o",
                                         decoder.decode(chunk),
                                     ]

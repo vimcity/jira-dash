@@ -1,12 +1,12 @@
-# Jira TUI
+# Jira Dash
 
 A keyboard-first Jira client for the work you do every day: find issues, update
-fields and subtasks, and check activity. Keep the common actions one shortcut away;
+fields, assign subtasks with autocomplete, and check activity. Keep the common actions one shortcut away;
 leave the rest to Jira.
 
 [Website & demo](https://vimcity.github.io/jira-dash/) · [Setup](docs/SETUP.md) · [Agent guide](AGENTS.md)
 
-[![Jira TUI showing a saved view with fictional issues](docs/assets/terminal-preview.png)](https://vimcity.github.io/jira-dash/#demo)
+[![Jira Dash showing a saved view with fictional issues](docs/assets/terminal-preview.png)](https://vimcity.github.io/jira-dash/#demo)
 
 ## Quick start
 

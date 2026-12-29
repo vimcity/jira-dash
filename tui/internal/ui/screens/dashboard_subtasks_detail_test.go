@@ -50,19 +50,27 @@ func newDashboardSubtasksFixture(t *testing.T) (*Dashboard, <-chan string) {
 			response = []api.IssueLink{}
 		case r.Method == http.MethodGet && r.URL.Path == "/api/issues/LOCAL-1/subtasks":
 			response = []api.Issue{child}
+		case r.Method == http.MethodGet && r.URL.Path == "/api/team/members":
+			response = []api.TeamMember{{Username: "alex", DisplayName: "Alex Chen"}, {Username: "morgan", DisplayName: "Morgan Bell"}}
 		case (r.Method == http.MethodPut && r.URL.Path == "/api/issues/LOCAL-2") ||
 			(r.Method == http.MethodPost && r.URL.Path == "/api/issues/LOCAL-1/subtasks"):
 			var payload struct {
-				Summary string `json:"summary"`
+				Summary  string `json:"summary"`
+				Assignee string `json:"assignee"`
 			}
 			if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
 				t.Errorf("decode subtask mutation: %v", err)
 				http.Error(w, "invalid payload", http.StatusBadRequest)
 				return
 			}
-			mutations <- r.Method + " " + r.URL.Path + " " + payload.Summary
 			updated := child
-			updated.Summary = payload.Summary
+			if payload.Assignee != "" {
+				mutations <- r.Method + " " + r.URL.Path + " " + payload.Assignee
+				updated.Assignee = &api.User{Name: payload.Assignee, DisplayName: "Morgan Bell"}
+			} else {
+				mutations <- r.Method + " " + r.URL.Path + " " + payload.Summary
+				updated.Summary = payload.Summary
+			}
 			if r.Method == http.MethodPost {
 				updated.Key = "LOCAL-3"
 			}
@@ -196,6 +204,27 @@ func TestDashboardSubtasksDetailLoadsRenamesAndCreatesInVisibleModal(t *testing.
 		t.Fatal("create did not send POST")
 	}
 	requireDashboardSubtasksView(t, d.View(), []string{"LOCAL-2", "Renamed child", "LOCAL-3", "Created child"}, []string{"Loading subtasks..."})
+}
+
+func TestDashboardSubtasksDetailAssignsViaAutocomplete(t *testing.T) {
+	d, mutations := newDashboardSubtasksFixture(t)
+	dashboardSubtasksText(t, d, "v")
+	dashboardSubtasksText(t, d, "s")
+	dashboardSubtasksText(t, d, "a")
+	requireDashboardSubtasksView(t, d.View(), []string{"Alex Chen", "Morgan Bell"}, []string{"Loading team members"})
+	dashboardSubtasksText(t, d, "morg")
+	requireDashboardSubtasksView(t, d.View(), []string{"Morgan Bell"}, []string{"Alex Chen"})
+	dashboardSubtasksKey(t, d, tea.KeyMsg{Type: tea.KeyTab})
+	dashboardSubtasksKey(t, d, tea.KeyMsg{Type: tea.KeyEnter})
+	select {
+	case got := <-mutations:
+		if got != "PUT /api/issues/LOCAL-2 morgan" {
+			t.Fatalf("assign request = %q", got)
+		}
+	default:
+		t.Fatal("assignee selection did not send PUT")
+	}
+	requireDashboardSubtasksView(t, d.View(), []string{"LOCAL-2", "@Morgan Bell"}, []string{"Assign Team Member"})
 }
 
 func TestDashboardSubtasksDetailIgnoresWrongParentAndPreservesOtherMessages(t *testing.T) {

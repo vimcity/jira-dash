@@ -1,4 +1,4 @@
-# Jira TUI
+# Jira Dash
 
 A Go terminal client for everyday Jira work. Keep frequent actions within a few
 keystrokes, use Jira's own queries and fields, and leave full administration to
@@ -9,7 +9,8 @@ Jira. The app runs as one binary with an embedded HTTP API by default.
 - **Find work:** switch between saved JQL views, run an ad-hoc query, or filter
   the current issue list. Save useful queries as named views.
 - **Work on issues:** read descriptions and comments, edit titles and fields,
-  pick labels and components, change status or assignee, and manage subtasks.
+  pick labels and components, change status, and manage subtasks. The assignee
+  picker searches Jira’s assignable users; no team file is needed.
 - **Check activity:** review the inbox for assigned and watched issues.
 - **Make it yours:** configurable keybindings and seven built-in themes. Press
   `?` for shortcuts and `Ctrl+T` on the dashboard to pick a theme.

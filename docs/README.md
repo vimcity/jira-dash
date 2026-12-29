@@ -16,7 +16,8 @@ Open <http://127.0.0.1:4173/>. No frontend build or Jira access is required.
 ## Update the demo
 
 Run `python3 docs/demo/record.py --auto` in a terminal. It builds the Go app,
-records it in a PTY, and verifies edits against a temporary loopback fixture API.
+records it at 2× playback speed, and verifies edits (including subtask
+assignment) against a temporary loopback fixture API.
 Do not record against live Jira. The chapter and frame times live in
 [`assets/workflow.json`](assets/workflow.json).
 
