@@ -109,67 +109,46 @@
       </nav>
     </header>
     <main id="main">
-      <section class="hero wrap" aria-labelledby="hero-title">
-        <div class="hero-top">
-          <div class="hero-heading">
-            <div class="eyebrow">KEYBOARD-FIRST JIRA CLIENT</div>
-            <h1 id="hero-title">Jira <span>Dash</span></h1>
-          </div>
-          <div class="hero-copy">
-            <p>Keep everyday Jira work a few keystrokes away.</p>
-            <p class="hero-description">
-              Find issues, assign subtasks, and check activity without leaving
-              your terminal.
-            </p>
-            <div class="hero-actions">
-              <a class="setup-link" href="#get-started">Install</a>
-            </div>
-            <div class="hero-footnote">
-              Requires Go 1.25.4+ and Jira API access
-            </div>
-          </div>
+      <section class="intro wrap" aria-labelledby="hero-title">
+        <div class="intro-copy">
+          <h1 id="hero-title">Jira <span>Dash</span></h1>
+          <p>Keyboard-first Jira. Find issues, assign subtasks, and check activity without leaving your terminal.</p>
+          <p class="requirements">Go 1.25.4+ · Jira API access · Nerd Font recommended</p>
+          <a class="configuration-link" href="https://github.com/vimcity/jira-dash/blob/main/docs/SETUP.md">Configuration guide</a>
         </div>
-        <div class="demo-heading" id="demo">
-          <span>WATCH THE DEMO</span>
-          <span id="demo-detail">Real app · Fictional data</span>
-        </div>
-        <section
-          class="recording-window"
-          aria-label="Jira Dash demo with fictional data"
-        >
-          <div class="terminal-chrome">
-            <div class="traffic-lights" aria-hidden="true">
-              <i></i><i></i><i></i>
-            </div>
-            <span class="terminal-title"
-              >jira-tui</span
-            ><span class="preview-badge"
-              ><span></span> DEMO</span
-            >
+        <section class="setup-card" id="get-started" aria-labelledby="start-title">
+          <div class="setup-header">
+            <h2 id="start-title">Install from source</h2>
+            <button id="copy-setup" class="copy-button" type="button">Copy commands</button>
           </div>
-          <div id="player">
-            <img
-              class="recording-poster"
-              src="./assets/terminal-preview.png"
-              alt="Actual Jira Dash: ASCII JIRA DASH banner, horizontal saved-view tabs, and a bordered issue table with fictional Nova issues."
-              width="1200"
-              height="611"
-            />
-          </div>
+          <pre tabindex="0" aria-label="Build and run commands"><code id="setup-commands">git clone https://github.com/vimcity/jira-dash.git
+cd jira-dash
+cp .env.example .env
+<span class="code-comment"># Set Jira credentials and project key in .env</span>
+go build -trimpath -o bin/jira-tui ./tui/cmd/jira-tui/
+./bin/jira-tui</code></pre>
+          <p class="copy-feedback" id="copy-feedback" role="status"></p>
         </section>
-        <div class="recording-meta">
-          <span
-            ><span class="status-dot"></span> Recorded from the real Go binary.</span
-          ><a class="cast-download" href="./assets/workflow.cast" download
-            ><span aria-hidden="true">↓</span> Download .cast</a
-          >
+      </section>
+      <section class="demo wrap" id="demo" aria-labelledby="demo-title">
+        <div class="demo-heading">
+          <h2 id="demo-title">Demo</h2>
+          <span id="demo-detail">Real app · Fictional data</span>
+          <a class="cast-download" href="./assets/workflow.cast" download>Download .cast</a>
         </div>
-        <div class="demo-bottom">
-          <div
-            class="chapter-buttons"
-            role="group"
-            aria-label="Jump to recording chapters"
-          ></div>
+        <div class="demo-body">
+          <div class="recording-window">
+            <div id="player">
+              <img
+                class="recording-poster"
+                src="./assets/terminal-preview.png"
+                alt="Actual Jira Dash: ASCII JIRA DASH banner, horizontal saved-view tabs, and a bordered issue table with fictional Nova issues."
+                width="1200"
+                height="611"
+              />
+            </div>
+          </div>
+          <div class="chapter-buttons" role="group" aria-label="Jump to recording chapters"></div>
         </div>
         <p id="player-status" class="player-status" role="status"></p>
         <noscript
@@ -180,30 +159,12 @@
           </p></noscript
         >
       </section>
-      <section class="principles" aria-label="At a glance">
-        <div class="wrap principles-inner">
-          <span><strong>Common actions up front.</strong><br />Leave the rest to Jira.</span>
-          <div>
-            <span class="principle-icon" aria-hidden="true">⌘</span>
-            Configurable keybindings
-          </div>
-          <div>
-            <span class="principle-icon" aria-hidden="true">{ }</span> Saved and
-            ad-hoc JQL
-          </div>
-          <div>
-            <span class="principle-icon" aria-hidden="true">◷</span> One Go binary
-          </div>
-        </div>
-      </section>
       <section
         class="features wrap"
         id="features"
         aria-labelledby="features-title"
       >
-        <div class="section-heading">
-          <h2 id="features-title">Features</h2>
-        </div>
+        <h2 id="features-title">Features</h2>
         <div class="feature-grid">
           <article class="feature-card feature-teal">
             <div class="card-number">01 / SUBTASKS</div>
@@ -282,88 +243,9 @@
           </article>
         </div>
       </section>
-      <section
-        class="get-started wrap"
-        id="get-started"
-        aria-labelledby="start-title"
-      >
-        <div class="start-copy">
-          <div class="eyebrow">BUILD FROM SOURCE</div>
-          <h2 id="start-title">Install Jira Dash</h2>
-          <p>
-            Clone the repository, add your Jira settings, then build and run.
-          </p>
-          <a
-            href="https://github.com/vimcity/jira-dash/blob/main/docs/SETUP.md"
-            class="text-link"
-            >Configuration options <span aria-hidden="true">↗</span></a
-          >
-        </div>
-        <div class="setup-card">
-          <div class="setup-header">
-            <span>SETUP COMMANDS</span
-            ><button id="copy-setup" class="copy-button" type="button">
-              Copy commands <span aria-hidden="true">⧉</span>
-            </button>
-          </div>
-          <pre
-            tabindex="0"
-            aria-label="Build and run commands"
-          ><code id="setup-commands"><span class="code-comment"># Get the source</span>
-git clone https://github.com/vimcity/jira-dash.git
-cd jira-dash
-
-<span class="code-comment"># Add your Jira settings</span>
-cp .env.example .env
-<span class="code-comment"># Edit .env with your URL, email, token & project</span>
-
-<span class="code-comment"># Build and run</span>
-go build -trimpath -o bin/jira-tui ./tui/cmd/jira-tui/
-./bin/jira-tui</code></pre>
-          <div class="setup-footer">
-            <span>Go 1.25.4+</span><span>Jira API access</span
-            ><span>Nerd Font recommended</span>
-          </div>
-          <p class="copy-feedback" id="copy-feedback" role="status"></p>
-        </div>
-      </section>
     </main>
     <footer class="site-footer wrap">
-      <a class="wordmark" href="#" aria-label="Jira Dash home">
-        <svg
-          class="brand-mark"
-          viewBox="0 0 32 32"
-          width="32"
-          height="32"
-          aria-hidden="true"
-        >
-          <rect width="32" height="32" rx="7" fill="#1d4ed8" />
-          <path d="M6 11V7h9l3 4" fill="#5eead4" />
-          <rect
-            x="6"
-            y="11"
-            width="20"
-            height="15"
-            rx="2"
-            fill="none"
-            stroke="#fff"
-            stroke-width="1.5"
-          />
-          <path
-            d="M6 16h20M6 21h20M12 11v15"
-            fill="none"
-            stroke="#fff"
-            stroke-width="1.5"
-          />
-          <path d="M7 17h4v3H7z" fill="#5eead4" />
-        </svg>
-        Jira Dash
-      </a>
-      <span>An independent project. Not affiliated with Atlassian.</span>
-      <div>
-        <a href="https://github.com/vimcity/jira-dash">Source ↗</a
-        ><a href="./assets/workflow.cast" download>Demo .cast ↓</a>
-      </div>
+      An independent project. Not affiliated with Atlassian.
     </footer>
   </body>
 </html>

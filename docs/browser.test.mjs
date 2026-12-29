@@ -153,6 +153,19 @@ test("actual TUI recording playback, assets, accessibility, and responsive layou
     );
   });
 
+  await t.test("setup commands are visible before the demo without scrolling", async () => {
+    for (const viewport of [{ width: 1366, height: 768 }, { width: 390, height: 844 }]) {
+      await page.setViewportSize(viewport);
+      await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+      const setup = await page.locator("#get-started").boundingBox();
+      const demo = await page.locator("#demo").boundingBox();
+      const header = await page.locator(".site-header").boundingBox();
+      assert.ok(header.height <= 64, `Tall header at ${viewport.width}px`);
+      assert.ok(setup.y >= 0 && setup.y + setup.height <= demo.y);
+      assert.ok(demo.y <= (viewport.width > 680 ? 275 : 430), `Demo starts too far down at ${viewport.width}px`);
+    }
+  });
+
   await t.test(
     "actual captures, copy commands, and downloads are available without external requests",
     async () => {
@@ -238,14 +251,8 @@ test("actual TUI recording playback, assets, accessibility, and responsive layou
         .getByRole("link", { name: "GitHub", exact: true });
       assert.equal(await github.getAttribute("href"), "https://github.com/vimcity/jira-dash");
       assert.equal(await github.locator("img").evaluate((img) => img.naturalWidth), 16);
-      const install = staticPage.getByRole("link", { name: "Install", exact: true });
-      assert.equal((await install.textContent()).trim(), "Install");
-      await install.click();
-      await staticPage.waitForURL(`${base}/#get-started`);
-      assert.match(
-        await staticPage.locator("#get-started").textContent(),
-        /go build/,
-      );
+      assert.ok(await staticPage.getByRole("heading", { name: "Install from source" }).isVisible());
+      assert.match(await staticPage.locator("#setup-commands").textContent(), /go build/);
       await noJs.close();
     },
   );
