@@ -21,6 +21,7 @@ type Modal struct {
 	// Styling
 	title         string
 	borderColor   lipgloss.Color
+	themeAccent   func() lipgloss.Color
 	modalWidth    int
 	showCloseHint bool
 	closeHintText string
@@ -82,6 +83,7 @@ func (m *Modal) SetContent(content string) {
 // SetBorderColor updates the border color
 func (m *Modal) SetBorderColor(color lipgloss.Color) {
 	m.borderColor = color
+	m.themeAccent = nil
 }
 
 // HandleCommonKeys handles common modal keyboard shortcuts (esc to close)
@@ -101,6 +103,9 @@ func (m *Modal) HandleCommonKeys(msg tea.KeyMsg) bool {
 
 // View renders the modal (just the modal itself, not overlaid)
 func (m *Modal) View() string {
+	if m.themeAccent != nil {
+		m.borderColor = m.themeAccent()
+	}
 	if !m.visible {
 		return ""
 	}
@@ -131,7 +136,7 @@ func (m *Modal) View() string {
 		BorderForeground(m.borderColor).
 		Padding(1, 2).
 		Width(m.modalWidth).
-		Background(styles.ColorBase)
+		Background(styles.ColorBase).Foreground(styles.ColorText).BorderBackground(styles.ColorBase)
 
 	return modalStyle.Render(content.String())
 }

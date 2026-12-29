@@ -9,6 +9,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 	"github.com/vimcity/jira-dash/internal/api"
 	"github.com/vimcity/jira-dash/internal/ui/helpkeys"
 	"github.com/vimcity/jira-dash/internal/ui/keybindings"
@@ -19,20 +20,26 @@ import (
 
 // App is the root Bubble Tea model. Saved JQL views live inside one shared issue table.
 type App struct {
-	width     int
-	height    int
-	apiClient *api.Client
-	dashboard tea.Model
-	help      *screens.Help
+	width       int
+	height      int
+	apiClient   *api.Client
+	dashboard   tea.Model
+	help        *screens.Help
+	themePicker *themePicker
+	themeLocked bool
+	themeNotice string
 }
 
 // NewApp builds the app with a shared API client.
 func NewApp() *App {
 	apiClient := api.DefaultClient()
 	keybindings.Load()
+	locked, warning := loadInitialTheme()
 	return &App{
-		apiClient: apiClient,
-		dashboard: screens.NewDashboardWithClient(apiClient),
+		apiClient:   apiClient,
+		themeLocked: locked,
+		themeNotice: warning,
+		dashboard:   screens.NewDashboardWithClient(apiClient),
 	}
 }
 
@@ -117,6 +124,18 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	var cmds []tea.Cmd
 
 	switch msg := msg.(type) {
+	case themePickerMsg:
+		if a.themePicker == nil || a.themePicker != msg.picker {
+			return a, nil
+		}
+		p := a.themePicker
+		before := p.input.Value()
+		_, cmd := p.input.Update(msg.msg)
+		if p.input.Value() != before {
+			p.cursor = 0
+		}
+		return a, p.scopeCommand(cmd)
+
 	case configFetchedMsg:
 		cmds := []tea.Cmd{a.dashboard.Init(), checkScheduledRefreshCmd()}
 		// Deep link (jira-tui --open ABC-123): jump straight to the issue detail.
@@ -128,11 +147,20 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return a, tea.Batch(cmds...)
 
 	case tea.KeyMsg:
+		if msg.String() == "ctrl+c" {
+			return a, tea.Quit
+		}
+		if a.themePicker != nil {
+			return a, a.updateThemePicker(msg)
+		}
+		if keybindings.Is(msg.String(), keybindings.Current().Theme) && a.canOpenThemePicker() {
+			return a, a.openThemePicker()
+		}
 		if a.help != nil {
 			if msg.String() == "ctrl+c" {
 				return a, tea.Quit
 			}
-			if msg.String() == "esc" {
+			if msg.String() == "esc" || keybindings.Is(msg.String(), keybindings.Current().Help) {
 				a.help = nil
 				return a, nil
 			}
@@ -170,12 +198,14 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			contentHeight = 1
 		}
 		constrainedMsg := tea.WindowSizeMsg{Width: msg.Width, Height: contentHeight}
-		a.dashboard, _ = a.dashboard.Update(constrainedMsg)
+		var dashboardCmd tea.Cmd
+		a.dashboard, dashboardCmd = a.dashboard.Update(constrainedMsg)
+		cmds = append(cmds, dashboardCmd)
 		if a.help != nil {
 			updatedHelp, _ := a.help.Update(msg)
 			a.help = updatedHelp.(*screens.Help)
 		}
-		return a, nil
+		return a, tea.Batch(cmds...)
 	}
 
 	if _, ok := msg.(scheduledRefreshCheckMsg); ok {
@@ -211,21 +241,34 @@ func (a *App) View() string {
 		return "Initializing..."
 	}
 	if a.help != nil {
-		return a.help.View()
+		view := a.help.View()
+		if a.themePicker != nil {
+			view = a.renderThemePicker(view)
+		}
+		return paintThemeDefaults(view)
 	}
 	content := a.dashboard.View()
 	availableHeight := a.height - styles.AppFooterHeight
 	if availableHeight < 1 {
 		availableHeight = 1
 	}
-	contentStyle := lipgloss.NewStyle().Width(a.width).Height(availableHeight)
+	contentStyle := lipgloss.NewStyle().Foreground(styles.ColorText).Background(styles.ColorBase).Width(a.width).Height(availableHeight)
 	content = contentStyle.Render(content)
-	return lipgloss.JoinVertical(lipgloss.Left, content, a.renderFooter())
+	view := lipgloss.JoinVertical(lipgloss.Left, content, a.renderFooter())
+	if a.themePicker != nil {
+		view = a.renderThemePicker(view)
+	}
+	return paintThemeDefaults(view)
 }
 
 func (a *App) renderFooter() string {
-	help := "?: help"
-	return styles.Footer.Render(
+	bindings := keybindings.Current()
+	help := fmt.Sprintf("%s: help • %s: theme (dashboard/help)", bindings.Help, bindings.Theme)
+	if a.themeNotice != "" {
+		help = a.themeNotice + " • " + help
+	}
+	help = ansi.Truncate(strings.ReplaceAll(help, "\n", " "), a.width, "…")
+	return styles.Footer.MarginBackground(styles.ColorBase).Render(
 		lipgloss.NewStyle().Width(a.width).Render(help),
 	)
 }

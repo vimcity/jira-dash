@@ -1,0 +1,14 @@
+{
+  "name": "jira-tui-showcase",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test demo.test.mjs",
+    "test:browser": "node --test browser.test.mjs",
+    "capture:frames": "node demo/export.mjs"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "playwright": "1.66.1"
+  }
+}

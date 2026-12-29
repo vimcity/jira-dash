@@ -99,6 +99,7 @@ func (ti *TextInput) Update(msg tea.Msg) (*TextInput, tea.Cmd) {
 
 // View renders the text input
 func (ti *TextInput) View() string {
+	RefreshTextareaTheme(&ti.Model)
 	return ti.Model.View()
 }
 

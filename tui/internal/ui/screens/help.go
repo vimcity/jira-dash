@@ -6,6 +6,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/vimcity/jira-dash/internal/ui/keybindings"
 	"github.com/vimcity/jira-dash/internal/ui/styles"
 )
 
@@ -102,12 +103,12 @@ func (h *Help) View() string {
 	}
 	visibleContent := strings.Join(lines[start:end], "\n")
 
-	return lipgloss.JoinVertical(
+	return lipgloss.NewStyle().Foreground(styles.ColorText).Background(styles.ColorBase).Width(h.width).Height(h.height).Render(lipgloss.JoinVertical(
 		lipgloss.Left,
 		h.renderHeader(),
 		visibleContent,
 		h.renderFooter(),
-	)
+	))
 }
 
 func (h *Help) renderHeader() string {
@@ -138,7 +139,7 @@ func (h *Help) renderFooter() string {
 		scrollInfo = fmt.Sprintf(" [%d/%d lines]", current, h.contentHeight)
 	}
 	divider := strings.Repeat("─", h.width)
-	info := styles.Subtle.Render(fmt.Sprintf("Press ? or ESC to close%s", scrollInfo))
+	info := styles.Subtle.Render(fmt.Sprintf("Press %s or ESC to close%s", keybindings.Current().Help, scrollInfo))
 	return lipgloss.JoinVertical(
 		lipgloss.Left,
 		lipgloss.NewStyle().Foreground(styles.ColorSubtext).Render(divider),
@@ -174,11 +175,14 @@ func (h *Help) buildHelpContent() string {
 }
 
 func helpSections(scope HelpScope) []ShortcutSection {
+	appearance := ShortcutSection{Title: "APPEARANCE", Items: []ShortcutItem{
+		{Key: keybindings.Current().Theme, Desc: "Search themes (plain dashboard or Help; not while editing / in viewer)", Tags: []string{"theme", "appearance", "color", "light", "dark"}},
+	}}
 	global := ShortcutSection{Title: "GLOBAL NAVIGATION", Items: []ShortcutItem{
 		{Key: "Tab", Desc: "Next saved JQL view", Tags: []string{"view", "tab"}},
 		{Key: "Shift+Tab", Desc: "Previous saved JQL view", Tags: []string{"view", "tab"}},
-		{Key: "q", Desc: "Quit application", Tags: []string{"quit", "exit"}},
-		{Key: "?", Desc: "Context help for current screen", Tags: []string{"help", "shortcuts"}},
+		{Key: keybindings.Current().Quit, Desc: "Quit application", Tags: []string{"quit", "exit"}},
+		{Key: keybindings.Current().Help, Desc: "Context help for current screen", Tags: []string{"help", "shortcuts"}},
 		{Key: "Esc", Desc: "Go back / cancel / close modal", Tags: []string{"back", "close"}},
 	}}
 	list := ShortcutSection{Title: "LIST NAVIGATION", Items: []ShortcutItem{
@@ -253,13 +257,13 @@ func helpSections(scope HelpScope) []ShortcutSection {
 
 	switch scope {
 	case HelpScopeDashboard:
-		return []ShortcutSection{global, list, dashboard}
+		return []ShortcutSection{global, appearance, list, dashboard}
 	case HelpScopeIssues:
-		return []ShortcutSection{global, list, issues}
+		return []ShortcutSection{global, appearance, list, issues}
 	case HelpScopeIssueDetail:
-		return []ShortcutSection{issueDetail}
+		return []ShortcutSection{appearance, issueDetail}
 	default:
-		return []ShortcutSection{global, list, dashboard, issues, issueDetail}
+		return []ShortcutSection{global, appearance, list, dashboard, issues, issueDetail}
 	}
 }
 

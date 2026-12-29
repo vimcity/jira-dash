@@ -6,10 +6,12 @@ import (
 
 	table "github.com/evertras/bubble-table/table"
 	"github.com/vimcity/jira-dash/internal/api"
+	"github.com/vimcity/jira-dash/internal/ui/styles"
 )
 
 // BubbleIssueTable wraps bubble-table for issue display with Catppuccin theme.
 type BubbleIssueTable struct {
+	themeRevision uint64
 	table         table.Model
 	width         int
 	maxRows       int
@@ -32,6 +34,7 @@ func NewBubbleIssueTable(width, maxRows int) *BubbleIssueTable {
 		showUpdated:  true,
 		showReporter: true,
 	}
+	bt.table = newBubbleTable(nil, nil, true)
 	bt.rebuildColumns()
 	return bt
 }
@@ -64,7 +67,7 @@ func (t *BubbleIssueTable) rebuildColumns() {
 	if minimumHeight < 4 {
 		minimumHeight = 4
 	}
-	t.table = newBubbleTable(columns, t.table.GetVisibleRows(), true).
+	t.table = t.table.WithColumns(columns).WithBaseStyle(bubbleTableBaseStyle()).
 		WithPageSize(t.maxRows).
 		WithMinimumHeight(minimumHeight).
 		WithStaticFooter(t.footerText()).
@@ -132,6 +135,9 @@ func (t *BubbleIssueTable) Update(msg interface{}) {
 }
 
 func (t *BubbleIssueTable) View() string {
+	if t.themeRevision != styles.ThemeRevision() {
+		t.RefreshTheme()
+	}
 	t.syncRows()
 	t.table = t.table.WithStaticFooter(t.footerText())
 	return t.table.View()
@@ -150,8 +156,11 @@ func (t *BubbleIssueTable) GetSelectedIssue() *api.Issue {
 }
 
 func (t *BubbleIssueTable) SetPageSize(size int) {
+	selected := t.table.GetHighlightedRowIndex()
 	t.maxRows = size
 	t.table = t.table.WithPageSize(size)
+	// WithPageSize clamps the old page; reapply the cursor to find its new page.
+	t.SetCurrentRow(selected)
 }
 
 func (t *BubbleIssueTable) ToggleSort(col ColumnType) {
@@ -214,4 +223,13 @@ func (t *BubbleIssueTable) ScrollRight() {
 
 func (t *BubbleIssueTable) GetColumnOffset() int {
 	return t.columnOffset
+}
+
+// RefreshTheme replaces presentation only, retaining the table's full row set,
+// cursor/page, focus, sort, find query and horizontal column offset.
+func (t *BubbleIssueTable) RefreshTheme() {
+	columns := layoutBubbleColumnDefs(buildBubbleColumnDefs(t.tableOpts(), t.sortColumn, t.sortDesc), t.columnOffset, t.tableMaxWidth())
+	t.table = t.table.WithColumns(columns).WithBaseStyle(bubbleTableBaseStyle())
+	t.syncRows()
+	t.themeRevision = styles.ThemeRevision()
 }

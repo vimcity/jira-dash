@@ -99,6 +99,7 @@ func (d *RecentQueryDropdown) Update(msg tea.Msg) (string, bool, tea.Cmd) {
 }
 
 func (d *RecentQueryDropdown) View(width int) string {
+	refreshTextInputTheme(&d.filter)
 	if !d.open {
 		return ""
 	}

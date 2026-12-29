@@ -216,7 +216,7 @@ func (a *Autocomplete) View() string {
 		BorderForeground(styles.ColorBlue).
 		Padding(0, 1).
 		Width(70).
-		Background(styles.ColorBase)
+		Background(styles.ColorBase).Foreground(styles.ColorText).BorderBackground(styles.ColorBase)
 
 	// Header
 	content += lipgloss.NewStyle().Bold(true).Foreground(styles.ColorBlue).Render("Assign Team Member") + "\n"

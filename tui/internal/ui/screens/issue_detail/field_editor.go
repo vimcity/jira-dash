@@ -14,6 +14,7 @@ import (
 func (d *IssueDetail) handleEditableFieldsKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	if msg.String() == "esc" {
 		if d.fieldEditing {
+			d.fieldInput.Blur()
 			d.fieldEditing = false
 			d.selectedField = nil
 			return d, nil
@@ -146,6 +147,7 @@ func (d *IssueDetail) handleEditableFieldsKey(msg tea.KeyMsg) (tea.Model, tea.Cm
 				}
 			}
 			d.fieldInput.SetValue(value)
+			return d, d.fieldInput.Focus()
 		}
 	default:
 		if len(msg.String()) == 1 {
@@ -177,6 +179,7 @@ func (d *IssueDetail) saveGenericField(field *api.EditableField, value interface
 	}
 	d.fieldsVisible = false
 	d.fieldEditing = false
+	d.fieldInput.Blur()
 	d.fieldSaving = true
 	d.pendingFieldName = field.Name
 	logging.DebugLog("generic field update started field_id=%s field_name=%q", field.ID, field.Name)

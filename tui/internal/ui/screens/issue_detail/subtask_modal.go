@@ -12,7 +12,7 @@ func (d *IssueDetail) HasSubtasksModal() bool {
 }
 
 // HandleSubtasksMessage routes widget commands and results to the detail view's
-// subtask modal instead of the parent issues screen.
+// subtask modal instead of the parent screen.
 func (d *IssueDetail) HandleSubtasksMessage(msg tea.Msg) (tea.Cmd, bool) {
 	if !d.HasSubtasksModal() {
 		return nil, false
@@ -20,8 +20,14 @@ func (d *IssueDetail) HandleSubtasksMessage(msg tea.Msg) (tea.Cmd, bool) {
 
 	switch msg := msg.(type) {
 	case widgets.LoadSubtasksCmd:
+		if msg.ParentKey != d.subtasksModal.GetParentKey() {
+			return nil, true
+		}
 		return d.loadSubtasks(msg.ParentKey), true
 	case widgets.CreateSubtaskCmd:
+		if msg.ParentKey != d.subtasksModal.GetParentKey() {
+			return nil, true
+		}
 		return d.createSubtask(msg.ParentKey, msg.Summary), true
 	case widgets.AssignSubtaskCmd:
 		return d.assignSubtask(msg.IssueKey, msg.Assignee), true
@@ -43,12 +49,14 @@ func (d *IssueDetail) HandleSubtasksMessage(msg tea.Msg) (tea.Cmd, bool) {
 			return messages.IssueTransitionedMsg{Issue: issue, Err: err}
 		}, true
 	case messages.SubtasksLoadedMsg:
-		if msg.Err == nil {
+		// Consume stale results without forwarding them to a different modal.
+		if msg.ParentKey == d.subtasksModal.GetParentKey() && msg.Err == nil {
 			d.subtasksModal.SetSubtasks(msg.Subtasks)
 		}
 		return nil, true
 	case messages.SubtaskCreatedMsg:
-		if msg.Err == nil && msg.Subtask != nil {
+		if msg.Err == nil && msg.Subtask != nil &&
+			(msg.Subtask.ParentKey == "" || msg.Subtask.ParentKey == d.subtasksModal.GetParentKey()) {
 			d.subtasksModal.AddSubtask(msg.Subtask)
 		}
 		return nil, true

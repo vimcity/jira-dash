@@ -22,8 +22,11 @@ tui/tui-*
 *.out
 *.prof
 
-# Go dependency directories
+# Go dependency directories; keep the static site’s bundled demo player.
 vendor/
+!/docs/vendor/
+/docs/vendor/*
+!/docs/vendor/asciinema-player/
 
 # Accidental local build dir (e.g. `go build` without -o)
 tui/build/
@@ -125,12 +128,14 @@ tmp/
 # Documentation build
 docs/_build/
 site/
+node_modules/
 
 # Local development
 .local/
 
 # Testing
 .testcache/
+.ruff_cache/
 
 # Temporary files
 *.bak

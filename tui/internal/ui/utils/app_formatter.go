@@ -30,33 +30,21 @@ func loadAppNameBlocklist() map[string]bool {
 
 // AppColorMap manages consistent color assignments for app names
 type AppColorMap struct {
-	mu        sync.RWMutex
-	appColors map[string]lipgloss.Color
-	colorPool []lipgloss.Color
-	nextIndex int
+	mu         sync.Mutex
+	appIndices map[string]int
+	nextIndex  int
 }
 
-// NewAppColorMap creates a new app color mapper with a pool of distinct colors
-func NewAppColorMap() *AppColorMap {
-	// Use a mix of Catppuccin colors that are distinct and readable
-	// Ordered by visual distinction for better readability
-	colorPool := []lipgloss.Color{
-		styles.ColorPeach,    // Orange/Peach
-		styles.ColorTeal,     // Teal
-		styles.ColorYellow,   // Yellow
-		styles.ColorPink,     // Pink
-		styles.ColorMauve,    // Purple
-		styles.ColorGreen,    // Green
-		styles.ColorRed,      // Red
-		styles.ColorSapphire, // Sapphire blue
-		styles.ColorMaroon,   // Maroon
-	}
+// App labels retain a palette role index, not a resolved color: aliases in one
+// palette must not collapse distinct roles when another palette is selected.
+func appColorPool() []lipgloss.Color {
+	return []lipgloss.Color{styles.ColorPeach, styles.ColorTeal, styles.ColorYellow,
+		styles.ColorPink, styles.ColorMauve, styles.ColorGreen, styles.ColorRed,
+		styles.ColorSapphire, styles.ColorMaroon}
+}
 
-	return &AppColorMap{
-		appColors: make(map[string]lipgloss.Color),
-		colorPool: colorPool,
-		nextIndex: 0,
-	}
+func NewAppColorMap() *AppColorMap {
+	return &AppColorMap{appIndices: make(map[string]int)}
 }
 
 // GetAppName extracts the first [AppName] from a summary (deprecated, use GetAppNames)
@@ -226,29 +214,17 @@ func isSearchWordRune(r rune) bool {
 // GetColorForApp returns a consistent color for an app name
 // Same app name always gets the same color
 func (acm *AppColorMap) GetColorForApp(appName string) lipgloss.Color {
-	appNameLower := strings.ToLower(strings.TrimSpace(appName))
-
-	acm.mu.RLock()
-	if color, exists := acm.appColors[appNameLower]; exists {
-		acm.mu.RUnlock()
-		return color
-	}
-	acm.mu.RUnlock()
-
-	// Assign new color
+	name := strings.ToLower(strings.TrimSpace(appName))
 	acm.mu.Lock()
 	defer acm.mu.Unlock()
-
-	// Check again in case another goroutine assigned it
-	if color, exists := acm.appColors[appNameLower]; exists {
-		return color
+	index, exists := acm.appIndices[name]
+	if !exists {
+		index = acm.nextIndex
+		acm.appIndices[name] = index
+		acm.nextIndex++
 	}
-
-	color := acm.colorPool[acm.nextIndex%len(acm.colorPool)]
-	acm.appColors[appNameLower] = color
-	acm.nextIndex++
-
-	return color
+	pool := appColorPool()
+	return pool[index%len(pool)]
 }
 
 // FormatAppName returns a styled app name string

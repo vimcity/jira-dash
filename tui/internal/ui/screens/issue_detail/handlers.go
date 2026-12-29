@@ -391,6 +391,7 @@ func (d *IssueDetail) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					if len(field.AllowedValues) == 0 {
 						value := strings.Trim(string(field.Value), `\"`)
 						d.fieldInput.SetValue(value)
+						return d, d.fieldInput.Focus()
 					}
 					break
 				}

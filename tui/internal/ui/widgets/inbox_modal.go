@@ -468,7 +468,7 @@ func (m *InboxModal) View() string {
 		BorderForeground(styles.ColorBlue).
 		Padding(0, 2).
 		Width(boxWidth - 2).
-		Background(styles.ColorBase)
+		Background(styles.ColorBase).Foreground(styles.ColorText).BorderBackground(styles.ColorBase)
 	content := titleLine + "\n" + divider + "\n" + body + "\n" + footer
 	return box.Render(content)
 }

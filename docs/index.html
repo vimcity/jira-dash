@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f3f6fa" />
+    <meta
+      name="description"
+      content="An independent, keyboard-first Jira terminal UI. Browse saved JQL views, edit issues, and check activity. See the real app in a recorded demo."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Jira TUI — Jira in your terminal" />
+    <meta
+      property="og:description"
+      content="An independent, keyboard-first Jira terminal UI with saved JQL views, issue editing, and an activity inbox. Watch the real app."
+    />
+    <meta property="og:site_name" content="Jira TUI" />
+    <meta property="og:url" content="https://vimcity.github.io/jira-dash/" />
+    <meta
+      property="og:image"
+      content="https://vimcity.github.io/jira-dash/assets/social-card.png"
+    />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="Jira TUI — Jira in your terminal. An actual app capture with fictional Nova issues."
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Jira TUI — Jira in your terminal" />
+    <meta
+      name="twitter:description"
+      content="An independent, keyboard-first Jira terminal UI. Saved JQL views, issue editing, and activity in one terminal."
+    />
+    <meta
+      name="twitter:image"
+      content="https://vimcity.github.io/jira-dash/assets/social-card.png"
+    />
+    <meta
+      name="twitter:image:alt"
+      content="Jira TUI — Jira in your terminal. An actual app capture with fictional Nova issues."
+    />
+    <title>Jira TUI — Jira in your terminal</title>
+    <link rel="canonical" href="https://vimcity.github.io/jira-dash/" />
+    <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./styles.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "Jira TUI",
+        "applicationCategory": "DeveloperApplication",
+        "operatingSystem": "macOS, Linux, Windows (Go build)",
+        "description": "A keyboard-driven Jira terminal UI with saved JQL views, issue details, and a cache-backed activity inbox.",
+        "codeRepository": "https://github.com/vimcity/jira-dash",
+        "programmingLanguage": "Go"
+      }
+    </script>
+    <link
+      rel="stylesheet"
+      href="./vendor/asciinema-player/asciinema-player.css"
+    />
+    <script
+      defer
+      src="./vendor/asciinema-player/asciinema-player.min.js"
+    ></script>
+    <script type="module" src="./app.mjs"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="site-header wrap">
+      <a class="wordmark" href="#" aria-label="Jira TUI home">
+        <svg
+          class="brand-mark"
+          viewBox="0 0 32 32"
+          width="32"
+          height="32"
+          aria-hidden="true"
+        >
+          <rect width="32" height="32" rx="7" fill="#1d4ed8" />
+          <path d="M6 11V7h9l3 4" fill="#5eead4" />
+          <rect
+            x="6"
+            y="11"
+            width="20"
+            height="15"
+            rx="2"
+            fill="none"
+            stroke="#fff"
+            stroke-width="1.5"
+          />
+          <path
+            d="M6 16h20M6 21h20M12 11v15"
+            fill="none"
+            stroke="#fff"
+            stroke-width="1.5"
+          />
+          <path d="M7 17h4v3H7z" fill="#5eead4" />
+        </svg>
+        Jira TUI
+      </a>
+      <nav aria-label="Main navigation">
+        <a href="#features">Features</a>
+        <a class="github-link" href="https://github.com/vimcity/jira-dash">
+          GitHub <span aria-hidden="true">↗</span>
+        </a>
+      </nav>
+    </header>
+    <main id="main">
+      <section class="hero wrap" aria-labelledby="hero-title">
+        <div class="hero-top">
+          <div class="hero-heading">
+            <div class="eyebrow">
+              KEYBOARD-FIRST JIRA
+            </div>
+            <h1 id="hero-title">Jira, in your<br /><span>terminal.</span></h1>
+          </div>
+          <div class="hero-copy">
+            <p>Keep everyday Jira work a few keystrokes away.</p>
+            <p class="hero-description">
+              Find issues, make updates, and check activity without leaving your terminal.
+            </p>
+            <div class="hero-actions">
+              <a class="button button-primary" href="#get-started">
+                Install <span aria-hidden="true">↓</span>
+              </a>
+            </div>
+            <div class="hero-footnote">
+              Requires Go 1.25.4+ and Jira API access
+            </div>
+          </div>
+        </div>
+        <div class="demo-heading" id="demo">
+          <span>WATCH THE DEMO</span>
+          <span>Real app · Fictional data</span>
+        </div>
+        <section
+          class="recording-window"
+          aria-label="Recording of the actual Jira TUI with fictional data"
+        >
+          <div class="terminal-chrome">
+            <div class="traffic-lights" aria-hidden="true">
+              <i></i><i></i><i></i>
+            </div>
+            <span class="terminal-title"
+              >jira-tui</span
+            ><span class="preview-badge"
+              ><span></span> DEMO</span
+            >
+          </div>
+          <div id="player">
+            <img
+              class="recording-poster"
+              src="./assets/terminal-preview.png"
+              alt="Actual Jira TUI: ASCII JIRA TUI banner, horizontal saved-view tabs, and a bordered issue table with fictional Nova issues."
+              width="1200"
+              height="611"
+            />
+          </div>
+        </section>
+        <div class="recording-meta">
+          <span
+            ><span class="status-dot"></span> Recorded from the real Go binary.</span
+          ><a class="cast-download" href="./assets/workflow.cast" download
+            ><span aria-hidden="true">↓</span> Download .cast</a
+          >
+        </div>
+        <div class="demo-bottom">
+          <div
+            class="chapter-buttons"
+            role="group"
+            aria-label="Jump to recording chapters"
+          ></div>
+        </div>
+        <p id="player-status" class="player-status" role="status"></p>
+        <noscript
+          ><p class="noscript-note">
+            Enable JavaScript for playback, or
+            <a href="./assets/workflow.cast" download>download the recording</a>
+            and run <code>asciinema play workflow.cast</code>.
+          </p></noscript
+        >
+      </section>
+      <section class="principles" aria-label="At a glance">
+        <div class="wrap principles-inner">
+          <span><strong>Common actions up front.</strong><br />Leave the rest to Jira.</span>
+          <div>
+            <span class="principle-icon" aria-hidden="true">⌘</span>
+            Configurable keybindings
+          </div>
+          <div>
+            <span class="principle-icon" aria-hidden="true">{ }</span> Saved and
+            ad-hoc JQL
+          </div>
+          <div>
+            <span class="principle-icon" aria-hidden="true">◷</span> One Go binary
+          </div>
+        </div>
+      </section>
+      <section
+        class="features wrap"
+        id="features"
+        aria-labelledby="features-title"
+      >
+        <div class="section-heading">
+          <h2 id="features-title">Features</h2>
+        </div>
+        <div class="feature-grid">
+          <article class="feature-card">
+            <div class="card-number">01 / JQL</div>
+            <h3>Run and save queries</h3>
+            <p>
+              Run Jira Query Language (JQL) searches, recall past queries, and
+              save useful ones as named views.
+            </p>
+            <a
+              class="feature-capture"
+              href="./assets/query.png"
+              aria-label="Enlarge actual JQL editor capture"
+              ><img
+                src="./assets/query.png"
+                alt="The actual Jira TUI JQL dialog overlaid on the issue table, with a query for in-progress Nova issues."
+                loading="lazy"
+                width="1200"
+                height="611"
+            /></a>
+          </article>
+          <article class="feature-card feature-blue">
+            <div class="card-number">02 / SAVED VIEWS</div>
+            <h3>Find the right issue</h3>
+            <p>
+              Switch saved views with <kbd>t</kbd>, filter the list with
+              <kbd>f</kbd>, and move with <kbd>j</kbd>/<kbd>k</kbd>.
+            </p>
+            <a
+              class="feature-capture"
+              href="./assets/views.png"
+              aria-label="Enlarge actual saved-view capture"
+              ><img
+                src="./assets/views.png"
+                alt="Actual Jira TUI with the Assigned to Me saved-view tab and the filtered issue table."
+                loading="lazy"
+                width="1200"
+                height="611"
+            /></a>
+          </article>
+          <article class="feature-card feature-teal">
+            <div class="card-number">03 / ISSUE DETAILS</div>
+            <h3>Update issues and subtasks</h3>
+            <p>
+              Read comments, edit fields and labels, change status, and manage
+              subtasks from the parent issue.
+            </p>
+            <a
+              class="feature-capture"
+              href="./assets/subtasks.png"
+              aria-label="Enlarge subtask list"
+              ><img
+                src="./assets/subtasks.png"
+                alt="The subtask list for a fictional Jira issue."
+                loading="lazy"
+                width="1200"
+                height="611"
+            /></a>
+          </article>
+          <article class="feature-card">
+            <div class="card-number">04 / ACTIVITY INBOX</div>
+            <h3>Catch up on activity</h3>
+            <p>
+              Check updates on assigned and watched issues in one inbox.
+            </p>
+            <a
+              class="feature-capture"
+              href="./assets/inbox.png"
+              aria-label="Enlarge actual inbox capture"
+              ><img
+                src="./assets/inbox.png"
+                alt="Actual Notifications modal overlaid on the Jira issue table, showing fictional comment activity."
+                loading="lazy"
+                width="1200"
+                height="611"
+            /></a>
+          </article>
+        </div>
+      </section>
+      <section
+        class="get-started wrap"
+        id="get-started"
+        aria-labelledby="start-title"
+      >
+        <div class="start-copy">
+          <div class="eyebrow">BUILD FROM SOURCE</div>
+          <h2 id="start-title">Install Jira TUI</h2>
+          <p>
+            Clone the repository, add your Jira settings, then build and run.
+          </p>
+          <a
+            href="https://github.com/vimcity/jira-dash/blob/main/docs/SETUP.md"
+            class="text-link"
+            >Configuration options <span aria-hidden="true">↗</span></a
+          >
+        </div>
+        <div class="setup-card">
+          <div class="setup-header">
+            <span>SETUP COMMANDS</span
+            ><button id="copy-setup" class="copy-button" type="button">
+              Copy commands <span aria-hidden="true">⧉</span>
+            </button>
+          </div>
+          <pre
+            tabindex="0"
+            aria-label="Build and run commands"
+          ><code id="setup-commands"><span class="code-comment"># Get the source</span>
+git clone https://github.com/vimcity/jira-dash.git
+cd jira-dash
+
+<span class="code-comment"># Add your Jira settings</span>
+cp .env.example .env
+<span class="code-comment"># Edit .env with your URL, email, token & project</span>
+
+<span class="code-comment"># Build and run</span>
+go build -trimpath -o bin/jira-tui ./tui/cmd/jira-tui/
+./bin/jira-tui</code></pre>
+          <div class="setup-footer">
+            <span>Go 1.25.4+</span><span>Jira API access</span
+            ><span>Nerd Font recommended</span>
+          </div>
+          <p class="copy-feedback" id="copy-feedback" role="status"></p>
+        </div>
+      </section>
+    </main>
+    <footer class="site-footer wrap">
+      <a class="wordmark" href="#" aria-label="Jira TUI home">
+        <svg
+          class="brand-mark"
+          viewBox="0 0 32 32"
+          width="32"
+          height="32"
+          aria-hidden="true"
+        >
+          <rect width="32" height="32" rx="7" fill="#1d4ed8" />
+          <path d="M6 11V7h9l3 4" fill="#5eead4" />
+          <rect
+            x="6"
+            y="11"
+            width="20"
+            height="15"
+            rx="2"
+            fill="none"
+            stroke="#fff"
+            stroke-width="1.5"
+          />
+          <path
+            d="M6 16h20M6 21h20M12 11v15"
+            fill="none"
+            stroke="#fff"
+            stroke-width="1.5"
+          />
+          <path d="M7 17h4v3H7z" fill="#5eead4" />
+        </svg>
+        Jira TUI
+      </a>
+      <span>An independent project. Not affiliated with Atlassian.</span>
+      <div>
+        <a href="https://github.com/vimcity/jira-dash">Source ↗</a
+        ><a href="./assets/workflow.cast" download>Demo .cast ↓</a>
+      </div>
+    </footer>
+  </body>
+</html>

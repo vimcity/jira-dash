@@ -10,6 +10,7 @@ import (
 
 type Bindings struct {
 	Quit              string            `json:"quit"`
+	Theme             string            `json:"theme"`
 	Help              string            `json:"help"`
 	ToggleTab         string            `json:"toggle_tab"`
 	CopyKey           string            `json:"copy_key"`
@@ -46,7 +47,7 @@ type Bindings struct {
 }
 
 var current = Bindings{
-	Quit: "q", Help: "?", ToggleTab: "tab", CopyKey: "c", CopyLink: "C",
+	Quit: "q", Help: "?", Theme: "ctrl+t", ToggleTab: "tab", CopyKey: "c", CopyLink: "C",
 	CopyTitle: "y", CopyDesc: "D", NextView: "t", OpenIssue: "enter", ViewDetail: "v",
 	Subtasks: "s", Transition: "m", Refresh: "r", Filter: "f", ClearFilters: "x",
 	SearchIssue: "i", SprintScope: "T", SprintFilter: "t", JQL: "J", EditJQL: "e",

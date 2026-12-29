@@ -271,7 +271,7 @@ func (m *LabelsModal) View() string {
 		BorderForeground(styles.ColorBlue).
 		Padding(1, 2).
 		Width(60).
-		Background(styles.ColorBase)
+		Background(styles.ColorBase).Foreground(styles.ColorText).BorderBackground(styles.ColorBase)
 
 	// Title
 	content += lipgloss.NewStyle().Bold(true).Foreground(styles.ColorBlue).Render(

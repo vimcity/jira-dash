@@ -141,7 +141,7 @@ func (m *FindModal) View() string {
 		BorderForeground(styles.ColorBlue).
 		Padding(1, 2).
 		Width(m.width).
-		Background(styles.ColorBase)
+		Background(styles.ColorBase).Foreground(styles.ColorText).BorderBackground(styles.ColorBase)
 
 	content := lipgloss.NewStyle().Bold(true).Foreground(styles.ColorBlue).Render("Find") + "\n\n"
 	content += m.textInput.View() + "\n"

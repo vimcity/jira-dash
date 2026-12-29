@@ -19,13 +19,14 @@ type SelectorItem struct {
 
 // SelectorConfig defines the configuration for the selector modal
 type SelectorConfig struct {
-	Title         string         // Modal title
-	Icon          string         // Icon to display (e.g., "󰙨", "")
-	Color         lipgloss.Color // Theme color for highlights
-	Width         int            // Modal width
-	Placeholder   string         // Input placeholder text
-	AllowClear    bool           // Whether Ctrl+X can clear the selection
-	ClearHelpText string         // Help text for clear action
+	Title         string                // Modal title
+	Icon          string                // Icon to display (e.g., "󰙨", "")
+	ThemeAccent   func() lipgloss.Color // Live palette role; preferred to a resolved Color
+	Color         lipgloss.Color        // Optional static custom accent
+	Width         int                   // Modal width
+	Placeholder   string                // Input placeholder text
+	AllowClear    bool                  // Whether Ctrl+X can clear the selection
+	ClearHelpText string                // Help text for clear action
 }
 
 // SelectorModal is a reusable widget for selecting items from a list
@@ -68,6 +69,9 @@ func NewSelectorModal(config SelectorConfig) *SelectorModal {
 	}
 	if config.Color == "" {
 		config.Color = styles.ColorBlue
+		if config.ThemeAccent == nil {
+			config.ThemeAccent = func() lipgloss.Color { return styles.ColorBlue }
+		}
 	}
 
 	textInput := NewTextInput(SingleLine, config.Placeholder)
@@ -239,6 +243,9 @@ func (m *SelectorModal) Update(msg tea.Msg) tea.Cmd {
 
 // View renders the modal
 func (m *SelectorModal) View() string {
+	if m.config.ThemeAccent != nil {
+		m.config.Color = m.config.ThemeAccent()
+	}
 	if !m.visible {
 		return ""
 	}
@@ -251,7 +258,7 @@ func (m *SelectorModal) View() string {
 		BorderForeground(m.config.Color).
 		Padding(1, 2).
 		Width(m.config.Width).
-		Background(styles.ColorBase)
+		Background(styles.ColorBase).Foreground(styles.ColorText).BorderBackground(styles.ColorBase)
 
 	// Title with icon
 	titleText := m.config.Title

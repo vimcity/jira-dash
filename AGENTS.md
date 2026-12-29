@@ -1,41 +1,35 @@
-# Agent Notes
+# Jira TUI
 
-This repository contains a Go workspace with the application in `tui/`.
-Run commands from the repository root so `go.work` resolves the module.
+A Go terminal client for everyday Jira work. Keep frequent actions within a few
+keystrokes, use Jira's own queries and fields, and leave full administration to
+Jira. The app runs as one binary with an embedded HTTP API by default.
 
-## Commands
+## What it does
 
-```bash
-task setup
+- **Find work:** switch between saved JQL views, run an ad-hoc query, or filter
+  the current issue list. Save useful queries as named views.
+- **Work on issues:** read descriptions and comments, edit titles and fields,
+  pick labels and components, change status or assignee, and manage subtasks.
+- **Check activity:** review the inbox for assigned and watched issues.
+- **Make it yours:** configurable keybindings and seven built-in themes. Press
+  `?` for shortcuts and `Ctrl+T` on the dashboard to pick a theme.
+
+[Quick start](README.md#quick-start) · [Configuration](docs/SETUP.md) · [Website and demo](https://vimcity.github.io/jira-dash/)
+
+## Work on the repo
+
+Run from the root; `go.work` points to the Go module in `tui/`.
+
+```sh
 go test ./tui/...
-task build
-task run
+go build -trimpath -o bin/jira-tui ./tui/cmd/jira-tui/
 ```
 
-## Runtime
+- `tui/cmd/jira-tui`: entry point. `tui/internal/ui`: Bubble Tea screens and widgets.
+- `tui/internal/api`: HTTP client and types. `tui/internal/server`: embedded API.
+  `tui/internal/jira`: Jira REST integration. `tui/internal/config`: configuration.
+- `docs/`: [static site, recording, and fixture tools](docs/README.md).
 
-The application starts an embedded HTTP API unless `JIRA_BACKEND_URL` is set.
-Jira credentials and project settings are read from environment variables or an
-untracked `.env` file. User-specific team data belongs under the XDG config
-location documented in the README.
-
-## Configuration
-
-- Jira credentials: `JIRA_URL`, `JIRA_EMAIL`, `JIRA_TOKEN`
-- Project and Jira schema settings: see `.env.example`
-- Keybindings: `tui/config/keybindings.json` or `JIRA_TUI_KEYBINDINGS_FILE`
-- Optional app parsing and refresh settings: see `.env.example`
-
-Never commit credentials, real Jira exports, team profiles, issue metadata,
-local caches, generated binaries, or organization-specific configuration.
-
-## Code layout
-
-- `tui/cmd/jira-tui`: entrypoint
-- `tui/internal/api`: HTTP API client and DTOs
-- `tui/internal/jira`: Jira REST integration
-- `tui/internal/server`: embedded API
-- `tui/internal/ui`: Bubble Tea application and screens
-
-Keep Jira-specific integration separate from UI behavior, and cover JQL and
-configuration behavior with tests.
+Keep Jira integration separate from UI behavior. Test JQL and configuration
+changes with fixtures, not live Jira. Never commit credentials, real issue or
+team data, local caches, or built binaries.

@@ -48,6 +48,8 @@ func measureJQLSuggestionSlotLines() int {
 // View renders the Issues screen
 // This is the main view function that implements tea.Model interface
 func (i *Issues) View() string {
+	i.spinner.Style = lipgloss.NewStyle().Foreground(styles.ColorMauve)
+	i.assignmentSpinner.Style = lipgloss.NewStyle().Foreground(styles.ColorYellow)
 	if i.width == 0 {
 		return "Loading..."
 	}

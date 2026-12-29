@@ -6,6 +6,7 @@ import (
 
 	table "github.com/evertras/bubble-table/table"
 	"github.com/vimcity/jira-dash/internal/api"
+	"github.com/vimcity/jira-dash/internal/ui/styles"
 )
 
 // DashboardIssue holds an issue displayed in a dashboard view.
@@ -15,15 +16,16 @@ type DashboardIssue struct {
 
 // BubbleDashboardTable wraps bubble-table for dashboard issue views.
 type BubbleDashboardTable struct {
-	table        table.Model
-	width        int
-	maxRows      int
-	sortColumn   ColumnType
-	sortDesc     bool
-	cachedIssues []DashboardIssue
-	isActive     bool
-	columnOffset int
-	findActive   bool
+	themeRevision uint64
+	table         table.Model
+	width         int
+	maxRows       int
+	sortColumn    ColumnType
+	sortDesc      bool
+	cachedIssues  []DashboardIssue
+	isActive      bool
+	columnOffset  int
+	findActive    bool
 }
 
 // NewBubbleDashboardTable creates a new bubble-table for dashboard.
@@ -34,6 +36,7 @@ func NewBubbleDashboardTable(width, maxRows int) *BubbleDashboardTable {
 		sortColumn: ColUpdated,
 		sortDesc:   true,
 	}
+	bt.table = newBubbleTable(nil, nil, false)
 	bt.rebuildColumns()
 	return bt
 }
@@ -67,7 +70,7 @@ func (t *BubbleDashboardTable) rebuildColumns() {
 	if minimumHeight < 4 {
 		minimumHeight = 4
 	}
-	t.table = newBubbleTable(columns, t.table.GetVisibleRows(), t.isActive).
+	t.table = t.table.WithColumns(columns).WithBaseStyle(bubbleTableBaseStyle()).
 		WithPageSize(t.maxRows).
 		WithMinimumHeight(minimumHeight).
 		WithStaticFooter(t.footerText()).
@@ -133,6 +136,9 @@ func (t *BubbleDashboardTable) Update(msg interface{}) {
 }
 
 func (t *BubbleDashboardTable) View() string {
+	if t.themeRevision != styles.ThemeRevision() {
+		t.RefreshTheme()
+	}
 	t.syncRows()
 	t.table = t.table.WithStaticFooter(t.footerText())
 	return t.table.View()
@@ -152,8 +158,11 @@ func (t *BubbleDashboardTable) GetSelectedIssue() *api.Issue {
 }
 
 func (t *BubbleDashboardTable) SetPageSize(size int) {
+	selected := t.table.GetHighlightedRowIndex()
 	t.maxRows = size
 	t.table = t.table.WithPageSize(size)
+	// WithPageSize clamps the old page; reapply the cursor to find its new page.
+	t.SetCurrentRow(selected)
 }
 
 func (t *BubbleDashboardTable) ToggleSort(col ColumnType) {
@@ -214,4 +223,13 @@ func (t *BubbleDashboardTable) ScrollRight() {
 
 func (t *BubbleDashboardTable) GetColumnOffset() int {
 	return t.columnOffset
+}
+
+// RefreshTheme replaces presentation only, retaining the table's full row set,
+// cursor/page, focus, sort, find query and horizontal column offset.
+func (t *BubbleDashboardTable) RefreshTheme() {
+	columns := layoutBubbleColumnDefs(buildBubbleColumnDefs(t.tableOpts(), t.sortColumn, t.sortDesc), t.columnOffset, t.tableMaxWidth())
+	t.table = t.table.WithColumns(columns).WithBaseStyle(bubbleTableBaseStyle())
+	t.syncRows()
+	t.themeRevision = styles.ThemeRevision()
 }

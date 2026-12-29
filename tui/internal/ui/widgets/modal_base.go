@@ -52,7 +52,7 @@ func RenderModal(config ModalConfig) string {
 		BorderForeground(styles.ColorBlue).
 		Padding(1, 2).
 		Width(config.Width).
-		Background(styles.ColorBase)
+		Background(styles.ColorBase).Foreground(styles.ColorText).BorderBackground(styles.ColorBase)
 
 	// Render modal
 	return modalStyle.Render(modalContent)

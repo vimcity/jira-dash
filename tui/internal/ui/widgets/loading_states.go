@@ -80,6 +80,7 @@ func (l *LoadingState) SetMessage(message string) {
 
 // View renders the loading indicator
 func (l *LoadingState) View() string {
+	l.spinner.Style = lipgloss.NewStyle().Foreground(styles.ColorMauve)
 	switch l.stateType {
 	case LoadingSpinner:
 		return l.renderSpinner()
@@ -199,7 +200,7 @@ func SkeletonCard(width int, height int) string {
 		BorderForeground(styles.ColorSubtext).
 		Padding(1, 2).
 		Width(width).
-		Background(styles.ColorBase)
+		Background(styles.ColorBase).Foreground(styles.ColorText).BorderBackground(styles.ColorBase)
 
 	// Build content lines
 	var lines []string

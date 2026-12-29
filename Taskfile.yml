@@ -25,7 +25,7 @@ tasks:
       - task: dev
 
   tui:
-    desc: "Run the Jira TUI using environment configuration"
+    desc: "Run the installed Jira TUI"
     cmd: '{{.BIN_DIR}}/jira-tui'
 
   build:
@@ -34,11 +34,19 @@ tasks:
       - install
     cmds:
       - mkdir -p {{.BIN_DIR}}
-      - go build -o {{.BIN_DIR}}/jira-tui ./{{.TUI_DIR}}/cmd/jira-tui/
+      - go build -trimpath -o {{.BIN_DIR}}/jira-tui ./{{.TUI_DIR}}/cmd/jira-tui/
     sources:
       - "{{.TUI_DIR}}/**/*.go"
     generates:
       - "{{.BIN_DIR}}/jira-tui"
+
+  site:
+    desc: "Preview the showcase and real TUI recording at http://localhost:4173"
+    cmd: python3 -m http.server 4173 --bind 127.0.0.1 --directory docs
+
+  site:test:
+    desc: "Validate showcase assets and real TUI recording (Node.js)"
+    cmd: node --test docs/demo.test.mjs
 
   setup:
     desc: "Download Go module dependencies"

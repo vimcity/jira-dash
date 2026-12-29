@@ -479,6 +479,7 @@ func (m *SubtasksModal) handleDeleteConfirmation(msg tea.KeyMsg) tea.Cmd {
 
 // View renders the modal
 func (m *SubtasksModal) View() string {
+	m.operationSpinner.Style = lipgloss.NewStyle().Foreground(styles.ColorYellow)
 	if !m.visible {
 		return ""
 	}
@@ -523,7 +524,7 @@ func (m *SubtasksModal) renderSubtasksModal() string {
 		BorderForeground(styles.ColorBlue).
 		Padding(1, 2).
 		Width(modalWidth).
-		Background(styles.ColorBase)
+		Background(styles.ColorBase).Foreground(styles.ColorText).BorderBackground(styles.ColorBase)
 
 	// Title
 	title := lipgloss.NewStyle().
@@ -676,7 +677,7 @@ func (m *SubtasksModal) renderStatusModal() string {
 		BorderForeground(styles.ColorBlue).
 		Padding(1, 2).
 		Width(modalWidth).
-		Background(styles.ColorBase)
+		Background(styles.ColorBase).Foreground(styles.ColorText).BorderBackground(styles.ColorBase)
 
 	// Title
 	title := lipgloss.NewStyle().
@@ -725,7 +726,7 @@ func (m *SubtasksModal) renderDeleteConfirmation() string {
 		BorderForeground(styles.ColorYellow).
 		Padding(1, 2).
 		Width(modalWidth).
-		Background(styles.ColorBase)
+		Background(styles.ColorBase).Foreground(styles.ColorText).BorderBackground(styles.ColorBase)
 
 	// Title
 	title := lipgloss.NewStyle().

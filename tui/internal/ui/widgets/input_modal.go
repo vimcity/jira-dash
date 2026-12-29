@@ -29,6 +29,7 @@ type InputModal struct {
 // InputModalConfig configures an input modal
 type InputModalConfig struct {
 	Title            string
+	ThemeAccent      func() lipgloss.Color // Live palette role; preserves accents across theme changes
 	BorderColor      lipgloss.Color
 	Width            int
 	InputLabel       string
@@ -51,6 +52,8 @@ func NewInputModal(config InputModalConfig) *InputModal {
 		true, // showCloseHint
 		"Enter: Submit • Cmd/Ctrl+V: Paste • Esc: Cancel",
 	)
+
+	modal.themeAccent = config.ThemeAccent
 
 	// Create text input with native clipboard support
 	ti := textinput.New()
@@ -178,6 +181,7 @@ func (m *InputModal) Update(msg tea.Msg) tea.Cmd {
 
 // View renders the modal
 func (m *InputModal) View() string {
+	refreshTextInputTheme(&m.textInput)
 	if !m.modal.IsVisible() {
 		return ""
 	}

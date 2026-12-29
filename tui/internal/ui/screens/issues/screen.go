@@ -144,7 +144,7 @@ func NewIssuesWithClient(client *api.Client) *Issues {
 	// Create search modal
 	i.searchModal = widgets.NewInputModal(widgets.InputModalConfig{
 		Title:        "🔍 Search by Issue ID",
-		BorderColor:  styles.ColorGreen,
+		ThemeAccent:  func() lipgloss.Color { return styles.ColorGreen },
 		Width:        50,
 		InputLabel:   "Enter issue ID (e.g., ABC-123):",
 		TransformKey: strings.ToUpper, // Auto-uppercase for issue keys

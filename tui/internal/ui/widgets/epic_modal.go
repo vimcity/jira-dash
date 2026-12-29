@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 	"github.com/vimcity/jira-dash/internal/api"
 	"github.com/vimcity/jira-dash/internal/ui/styles"
 )
@@ -36,7 +37,7 @@ func NewEpicModalWithClient(apiClient *api.Client) *EpicModal {
 	config := SelectorConfig{
 		Title:         "Select Epic",
 		Icon:          "󰙨",
-		Color:         styles.ColorMauve,
+		ThemeAccent:   func() lipgloss.Color { return styles.ColorMauve },
 		Width:         30,
 		Placeholder:   "Type to search epics...",
 		AllowClear:    true,

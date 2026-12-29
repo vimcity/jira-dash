@@ -1,0 +1,164 @@
+{
+  "title": "Jira TUI \u2014 actual application walkthrough",
+  "format": "asciicast-v2",
+  "duration": 86,
+  "columns": 120,
+  "rows": 30,
+  "recording": "workflow.cast",
+  "data": "Fictional, mutable local API fixtures; no real Jira data or credentials. All recorded writes affect only temporary fixture memory.",
+  "capture": "Real Go application from the checked-out working tree, compiled without fixture-specific UI changes and run in a PTY in Rex. Source commit identifies its base; sourceWorkingTreeDirty declares local changes.",
+  "sourceCommit": "e61ef4659bc931ca9f4871239bcfad7cd5402f42",
+  "sourceWorkingTreeDirty": true,
+  "reproduce": "python3 docs/demo/record.py --auto",
+  "chapters": [
+    {
+      "start": 0.5,
+      "title": "Saved views",
+      "description": "Navigate the actual shared issue table and switch to Assigned to Me.",
+      "screen": "All Issues"
+    },
+    {
+      "start": 5.5,
+      "title": "Filtering",
+      "description": "Type in Find to narrow the visible issues, then open the matching issue.",
+      "screen": "Find"
+    },
+    {
+      "start": 11.5,
+      "title": "Edit a ticket",
+      "description": "Edit the issue title and save it through the local fixture API.",
+      "screen": "Edit Title"
+    },
+    {
+      "start": 17.5,
+      "title": "Pickers & fields",
+      "description": "Search and save labels and components, then use Jira field metadata to change priority and story points.",
+      "screen": "Edit Labels"
+    },
+    {
+      "start": 45.5,
+      "title": "Subtasks",
+      "description": "Rename an existing child and create a new subtask without leaving the parent issue.",
+      "screen": "Subtasks for NOVA-128"
+    },
+    {
+      "start": 64.5,
+      "title": "JQL",
+      "description": "Run an ad-hoc query over the updated fixture issues.",
+      "screen": "JQL"
+    },
+    {
+      "start": 70.5,
+      "title": "Activity inbox",
+      "description": "Read the seeded fictional activity and mark it read.",
+      "screen": "Notifications"
+    },
+    {
+      "start": 76.5,
+      "title": "Themes",
+      "description": "Switch to Catppuccin Latte and back without losing the current view.",
+      "screen": "Theme / Appearance"
+    }
+  ],
+  "frames": [
+    {
+      "name": "terminal-preview",
+      "time": 0.7,
+      "contains": "All Issues"
+    },
+    {
+      "name": "views",
+      "time": 4.5,
+      "contains": "Assigned to Me"
+    },
+    {
+      "name": "filter",
+      "time": 7,
+      "contains": "onboarding"
+    },
+    {
+      "name": "detail",
+      "time": 11,
+      "contains": "Description"
+    },
+    {
+      "name": "title-editor",
+      "time": 13,
+      "contains": "ready for review"
+    },
+    {
+      "name": "labels",
+      "time": 21,
+      "contains": "Edit Labels"
+    },
+    {
+      "name": "components",
+      "time": 27,
+      "contains": "Edit Components"
+    },
+    {
+      "name": "field-picker",
+      "time": 32,
+      "contains": "Edit fields"
+    },
+    {
+      "name": "priority-picker",
+      "time": 35,
+      "contains": "Edit Priority"
+    },
+    {
+      "name": "points-editor",
+      "time": 41,
+      "contains": "Edit Story Points"
+    },
+    {
+      "name": "subtasks",
+      "time": 46,
+      "contains": "Subtasks for NOVA-128"
+    },
+    {
+      "name": "subtask-rename",
+      "time": 49,
+      "contains": "Rename subtask:"
+    },
+    {
+      "name": "subtask-create",
+      "time": 54,
+      "contains": "Create new subtask:"
+    },
+    {
+      "name": "comments",
+      "time": 60,
+      "contains": "Comments"
+    },
+    {
+      "name": "query",
+      "time": 67,
+      "contains": "status = \"In Progress\""
+    },
+    {
+      "name": "inbox",
+      "time": 72,
+      "contains": "Notifications"
+    },
+    {
+      "name": "theme-picker",
+      "time": 76.5,
+      "contains": "Catppuccin Latte"
+    },
+    {
+      "name": "light-theme",
+      "time": 80,
+      "contains": "Theme saved: Catppuccin Latte"
+    }
+  ],
+  "verifiedEdits": {
+    "title": true,
+    "labels": true,
+    "components": true,
+    "priority": true,
+    "story_points": true,
+    "subtask_rename": true,
+    "subtask_create": true
+  }
+}

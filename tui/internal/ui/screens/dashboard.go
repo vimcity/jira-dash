@@ -208,7 +208,7 @@ func NewDashboardWithClient(client *api.Client) *Dashboard {
 		dashboardSelector: widgets.NewSelectorModal(widgets.SelectorConfig{
 			Title:       "Saved Views",
 			Icon:        "󰕮",
-			Color:       styles.ColorBlue,
+			ThemeAccent: func() lipgloss.Color { return styles.ColorBlue },
 			Width:       64,
 			Placeholder: "Search saved views...",
 		}),
@@ -232,7 +232,7 @@ func NewDashboardWithClient(client *api.Client) *Dashboard {
 	d.inboxModal.OnInboxChanged = func(unread int) { d.inboxUnread = unread }
 	d.jqlModal = widgets.NewInputModal(widgets.InputModalConfig{
 		Title:            "JQL",
-		BorderColor:      styles.ColorBlue,
+		ThemeAccent:      func() lipgloss.Color { return styles.ColorBlue },
 		Width:            100,
 		InputPlaceholder: "Enter a JQL query...",
 		OnSubmit: func(jql string) tea.Cmd {
@@ -241,7 +241,7 @@ func NewDashboardWithClient(client *api.Client) *Dashboard {
 	})
 	d.viewNameModal = widgets.NewInputModal(widgets.InputModalConfig{
 		Title:       "Name Saved View",
-		BorderColor: styles.ColorBlue,
+		ThemeAccent: func() lipgloss.Color { return styles.ColorBlue },
 		Width:       60,
 		InputLabel:  "View name",
 		InputHint:   "e.g. PROJ-123",
@@ -827,6 +827,12 @@ func (d *Dashboard) loadUser() tea.Cmd {
 }
 
 func (d *Dashboard) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	if d.showIssueDetail && d.issueDetail != nil {
+		if cmd, handled := d.issueDetail.HandleSubtasksMessage(msg); handled {
+			return d, cmd
+		}
+	}
+
 	switch msg := msg.(type) {
 	case dashboardCacheLoadedMsg:
 		if msg.err == nil {
@@ -1648,6 +1654,7 @@ func (d *Dashboard) inboxBadgeLine(width int) string {
 }
 
 func (d *Dashboard) View() string {
+	d.spinner.Style = lipgloss.NewStyle().Foreground(styles.ColorLavender).Bold(true)
 	if d.width == 0 {
 		return "Loading..."
 	}
@@ -1853,4 +1860,11 @@ func (d *Dashboard) isCurrentViewLoading() bool {
 // the tab style (including the active blue background) applies cleanly.
 func (d *Dashboard) TabSpinnerFrame() string {
 	return ansi.Strip(d.spinner.View())
+}
+
+// CanOpenThemePicker limits theme shortcuts to the plain dashboard. Editors,
+// nested overlays and the issue viewer keep ownership of their keymaps.
+func (d *Dashboard) CanOpenThemePicker() bool {
+	return !d.HasActiveModal() && !d.inboxModal.IsVisible() &&
+		!d.assignAutocomplete.IsVisible() && !d.jqlHistoryDropdown.IsOpen() && !d.confirmDeleteView
 }

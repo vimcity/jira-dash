@@ -421,7 +421,7 @@ func (m *ResolveDefectModal) View() string {
 		BorderForeground(styles.ColorBlue).
 		Padding(1, 2).
 		Width(modalWidth).
-		Background(styles.ColorBase)
+		Background(styles.ColorBase).Foreground(styles.ColorText).BorderBackground(styles.ColorBase)
 	var b strings.Builder
 	title := m.form.Name
 	if title == "" {

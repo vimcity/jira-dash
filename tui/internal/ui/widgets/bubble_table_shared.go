@@ -167,10 +167,7 @@ func newBubbleTable(columns []table.Column, existingRows []table.Row, focused bo
 		WithRowStyleFunc(tableRowHighlightStyle).
 		BorderRounded().
 		WithBaseStyle(
-			lipgloss.NewStyle().
-				Align(lipgloss.Left).
-				BorderForeground(styles.ColorBlue).
-				Foreground(styles.ColorText),
+			bubbleTableBaseStyle(),
 		).
 		WithHeaderVisibility(true)
 }
@@ -464,4 +461,8 @@ func clampHighlightedRow(index, total int) int {
 		return total - 1
 	}
 	return index
+}
+
+func bubbleTableBaseStyle() lipgloss.Style {
+	return lipgloss.NewStyle().Align(lipgloss.Left).BorderForeground(styles.ColorBlue).Foreground(styles.ColorText).Background(styles.ColorBase)
 }

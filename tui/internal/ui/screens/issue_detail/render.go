@@ -11,6 +11,9 @@ import (
 )
 
 func (d *IssueDetail) View() string {
+	d.spinner.Style = lipgloss.NewStyle().Foreground(styles.ColorMauve)
+	widgets.RefreshTextareaTheme(&d.descriptionEditor)
+	d.descriptionEditor.BlurredStyle.Text = lipgloss.NewStyle().Foreground(styles.ColorSubtext)
 	if d.width == 0 {
 		return "Loading..."
 	}
@@ -109,8 +112,7 @@ func (d *IssueDetail) View() string {
 	baseContentHeader := issueHeader + tabContent + "\n"
 
 	if d.subtasksModal.IsVisible() {
-		modalOverlay := lipgloss.Place(d.width, 30, lipgloss.Center, lipgloss.Top, d.subtasksModal.View())
-		return baseContentHeader + "\n" + modalOverlay
+		return widgets.OverlayModal(d.subtasksModal.View(), baseContentHeader, d.width, d.height)
 	}
 
 	if d.transitionModal.IsVisible() {
@@ -124,13 +126,11 @@ func (d *IssueDetail) View() string {
 	}
 
 	if d.labelsModal.IsVisible() {
-		modalOverlay := lipgloss.Place(d.width, 25, lipgloss.Center, lipgloss.Top, d.labelsModal.View())
-		return baseContentHeader + "\n" + modalOverlay
+		return widgets.OverlayModal(d.labelsModal.View(), baseContentHeader, d.width, d.height)
 	}
 
 	if d.componentsModal.IsVisible() {
-		modalOverlay := lipgloss.Place(d.width, 25, lipgloss.Center, lipgloss.Top, d.componentsModal.View())
-		return baseContentHeader + "\n" + modalOverlay
+		return widgets.OverlayModal(d.componentsModal.View(), baseContentHeader, d.width, d.height)
 	}
 
 	if d.epicModal.IsVisible() {

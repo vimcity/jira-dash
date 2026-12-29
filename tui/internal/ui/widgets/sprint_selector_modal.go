@@ -191,7 +191,7 @@ func (m *SprintSelectorModal) View() string {
 		BorderForeground(styles.ColorBlue).
 		Padding(1, 2).
 		Width(70).
-		Background(styles.ColorBase)
+		Background(styles.ColorBase).Foreground(styles.ColorText).BorderBackground(styles.ColorBase)
 
 	// Title
 	title := "Select Sprint"

@@ -1,6 +1,7 @@
 {
   "quit": "q",
   "help": "?",
+  "theme": "ctrl+t",
   "toggle_tab": "tab",
   "copy_key": "c",
   "copy_issue_key": "c",
