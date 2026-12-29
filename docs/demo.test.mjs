@@ -86,7 +86,7 @@ test("all local website assets and anchor destinations exist", () => {
       assert.ok(ids.has(value.slice(1)), `Missing anchor: ${value}`);
   }
   assert.match(html, /application\/ld\+json/);
-  assert.match(html, /Real app · Fictional data/);
+  assert.match(html, /href=".\/assets\/workflow\.cast" download/);
   assert.match(html, /social-card.png/);
   assert.ok(
     existsSync(new URL("./vendor/asciinema-player/LICENSE", import.meta.url)),

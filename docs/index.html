@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#f9f0e4" />
+    <meta name="theme-color" content="#232634" />
     <meta
       name="description"
       content="An independent, keyboard-first Jira terminal UI. Browse saved JQL views, edit issues, and check activity. See the real app in a recorded demo."
@@ -82,9 +82,9 @@
       <section class="intro wrap" aria-labelledby="hero-title">
         <div class="intro-copy">
           <h1 id="hero-title">Jira <span>Dash</span></h1>
-          <p>Keyboard-first Jira. Find issues, assign subtasks, and check activity without leaving your terminal.</p>
-          <p class="requirements">Go 1.25.4+ · Jira API access · Nerd Font recommended</p>
-          <a class="configuration-link" href="https://github.com/vimcity/jira-dash/blob/main/docs/SETUP.md">Configuration guide</a>
+          <p>Find Jira issues, assign subtasks, and check activity from your terminal.</p>
+          <p class="requirements">Requires Go 1.25.4+ and Jira API access.</p>
+          <a class="configuration-link" href="https://github.com/vimcity/jira-dash/blob/main/docs/SETUP.md">Configure Jira Dash</a>
         </div>
         <section class="setup-card" id="get-started" aria-labelledby="start-title">
           <div class="setup-header">
@@ -102,8 +102,7 @@ go build -o jira-tui ./tui/cmd/jira-tui/
       <section class="demo wrap" id="demo" aria-labelledby="demo-title">
         <div class="demo-heading">
           <h2 id="demo-title">Demo</h2>
-          <span id="demo-detail">Real app · Fictional data</span>
-          <a class="cast-download" href="./assets/workflow.cast" download>Download .cast</a>
+          <a class="cast-download" href="./assets/workflow.cast" download>Download recording</a>
         </div>
         <div class="demo-body">
           <div class="recording-window">
@@ -111,7 +110,7 @@ go build -o jira-tui ./tui/cmd/jira-tui/
               <img
                 class="recording-poster"
                 src="./assets/terminal-preview.png"
-                alt="Actual Jira Dash: ASCII JIRA DASH banner, horizontal saved-view tabs, and a bordered issue table with fictional Nova issues."
+                alt="Jira Dash showing a saved view with sample issues."
                 width="1200"
                 height="611"
               />
@@ -135,12 +134,11 @@ go build -o jira-tui ./tui/cmd/jira-tui/
       >
         <h2 id="features-title">Features</h2>
         <div class="feature-grid">
-          <article class="feature-card feature-peach">
-            <div class="card-number">01 / SUBTASKS</div>
-            <h3>Assign subtasks in place</h3>
+          <article class="feature-card">
+            <h3>Assign a subtask</h3>
             <p>
-              Open subtasks with <kbd>s</kbd> from an issue. Press <kbd>a</kbd>
-              to search Jira’s assignable users and pick a person.
+              From an issue, press <kbd>s</kbd> to open subtasks. Select one,
+              press <kbd>a</kbd>, and type a name.
             </p>
             <a
               class="feature-capture"
@@ -155,27 +153,24 @@ go build -o jira-tui ./tui/cmd/jira-tui/
             /></a>
           </article>
           <article class="feature-card">
-            <div class="card-number">02 / JQL</div>
-            <h3>Run and save queries</h3>
+            <h3>Save a search</h3>
             <p>
-              Run Jira Query Language (JQL) searches, recall past queries, and
-              save useful ones as named views.
+              Run a JQL query and save it as a view to use again.
             </p>
             <a
               class="feature-capture"
               href="./assets/query.png"
-              aria-label="Enlarge actual JQL editor capture"
+              aria-label="Enlarge JQL editor"
               ><img
                 src="./assets/query.png"
-                alt="The actual Jira Dash JQL dialog overlaid on the issue table, with a query for in-progress Nova issues."
+                alt="JQL query for issues in progress."
                 loading="lazy"
                 width="1200"
                 height="611"
             /></a>
           </article>
-          <article class="feature-card feature-sand">
-            <div class="card-number">03 / SAVED VIEWS</div>
-            <h3>Find the right issue</h3>
+          <article class="feature-card">
+            <h3>Find an issue</h3>
             <p>
               Switch saved views with <kbd>t</kbd>, filter the list with
               <kbd>f</kbd>, and move with <kbd>j</kbd>/<kbd>k</kbd>.
@@ -183,28 +178,27 @@ go build -o jira-tui ./tui/cmd/jira-tui/
             <a
               class="feature-capture"
               href="./assets/views.png"
-              aria-label="Enlarge actual saved-view capture"
+              aria-label="Enlarge saved view"
               ><img
                 src="./assets/views.png"
-                alt="Actual Jira Dash with the Assigned to Me saved-view tab and the filtered issue table."
+                alt="Issues in the Assigned to Me view."
                 loading="lazy"
                 width="1200"
                 height="611"
             /></a>
           </article>
           <article class="feature-card">
-            <div class="card-number">04 / ACTIVITY INBOX</div>
-            <h3>Catch up on activity</h3>
+            <h3>Check your inbox</h3>
             <p>
-              Check updates on assigned and watched issues in one inbox.
+              See what changed on issues you watch or are assigned to.
             </p>
             <a
               class="feature-capture"
               href="./assets/inbox.png"
-              aria-label="Enlarge actual inbox capture"
+              aria-label="Enlarge inbox"
               ><img
                 src="./assets/inbox.png"
-                alt="Actual Notifications modal overlaid on the Jira issue table, showing fictional comment activity."
+                alt="Inbox showing new comments on sample issues."
                 loading="lazy"
                 width="1200"
                 height="611"

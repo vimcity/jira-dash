@@ -6,7 +6,6 @@ try {
   const response = await fetch("./assets/workflow.json");
   if (!response.ok) throw new Error("Recording metadata is unavailable");
   const metadata = await response.json();
-  $("#demo-detail").prepend(`${Math.round(metadata.duration)} sec · `);
   await document.fonts.load('14px "Jira Demo Mono"');
   const chapterButtons = metadata.chapters.map((chapter, index) => {
     const button = document.createElement("button");
@@ -14,9 +13,10 @@ try {
     button.className = index === 0 ? "chapter active" : "chapter";
     button.dataset.chapter = String(index);
     button.setAttribute("aria-pressed", String(index === 0));
-    const number = document.createElement("span");
-    number.textContent = String(index + 1).padStart(2, "0");
-    button.append(number, document.createTextNode(chapter.title));
+    const timestamp = document.createElement("span");
+    const seconds = Math.floor(chapter.start);
+    timestamp.textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+    button.append(timestamp, document.createTextNode(chapter.title));
     return button;
   });
   $(".chapter-buttons").replaceChildren(...chapterButtons);
@@ -72,7 +72,7 @@ try {
   });
 } catch (error) {
   $("#player-status").textContent =
-    "Playback could not load. The captures below show the actual app; you can also download the .cast recording.";
+    "Can’t play the demo. Download the recording or view the screenshots below.";
   $(".chapter-buttons").replaceChildren();
 }
 

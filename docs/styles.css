@@ -1,11 +1,15 @@
 :root {
-  --paper: #f9f0e4;
-  --surface: #fff8ee;
-  --ink: #2d211a;
-  --muted: #664f41;
-  --line: #ddc9b8;
-  --accent: #a23e19;
-  --accent-soft: #f8e2d1;
+  /* Catppuccin Frappé */
+  color-scheme: dark;
+  --paper: #232634;
+  --surface: #292c3c;
+  --base: #303446;
+  --ink: #c6d0f5;
+  --muted: #a5adce;
+  --line: #414559;
+  --accent: #ef9f76;
+  --link: #8caaee;
+  --green: #a6d189;
   --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
   --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
@@ -48,8 +52,8 @@ textarea:focus-visible,
   outline-offset: 5px;
 }
 ::selection {
-  background: #f3c7a1;
-  color: var(--ink);
+  background: var(--link);
+  color: var(--paper);
 }
 .wrap {
   width: min(1160px, calc(100% - 48px));
@@ -61,7 +65,7 @@ textarea:focus-visible,
   left: 20px;
   z-index: 20;
   background: var(--ink);
-  color: white;
+  color: var(--paper);
   padding: 12px;
 }
 .skip-link:focus {
@@ -80,7 +84,7 @@ nav a {
   padding-block: 10px;
 }
 nav a:hover,
-.cast-download:hover {
+.demo-heading .cast-download:hover {
   color: var(--accent);
 }
 .github-link {
@@ -90,6 +94,7 @@ nav a:hover,
   margin-inline-start: auto;
 }
 .github-link img {
+  filter: invert(1);
   flex: none;
 }
 .intro {
@@ -112,7 +117,7 @@ h1 > span {
   margin: 8px 0;
   font-size: 15px;
   line-height: 1.45;
-  max-width: 44ch;
+  max-width: 40ch;
 }
 .intro-copy .requirements,
 .configuration-link {
@@ -121,6 +126,7 @@ h1 > span {
 }
 .configuration-link,
 .cast-download {
+  color: var(--link);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -156,16 +162,16 @@ h1 > span {
 }
 /* Keep the real recording's terminal palette separate from the site theme. */
 .recording-window {
-  background: #303446;
-  border: 1px solid #414559;
+  background: var(--base);
+  border: 1px solid var(--line);
   border-radius: 9px;
   overflow: hidden;
-  color: #c6d0f5;
+  color: var(--ink);
   font-family: var(--mono);
 }
 #player {
   width: 100%;
-  background: #303446;
+  background: var(--base);
 }
 .recording-poster {
   display: block;
@@ -192,11 +198,11 @@ h1 > span {
   display: flex;
   align-items: center;
   gap: 7px;
-  min-height: 30px;
+  min-height: 34px;
   background: transparent;
   border: 1px solid transparent;
   border-radius: 5px;
-  font-size: 11px;
+  font-size: 12px;
   padding: 4px 8px;
   color: var(--muted);
 }
@@ -209,13 +215,14 @@ h1 > span {
   border-color: var(--line);
 }
 .chapter.active {
-  border-color: #ddb095;
+  border-color: var(--line);
   color: var(--accent);
-  background: var(--accent-soft);
+  background: var(--base);
+  box-shadow: inset 3px 0 var(--accent);
 }
 .player-status {
   font-size: 12px;
-  color: #9f1239;
+  color: #e78284;
   line-height: 1.8;
 }
 .player-status:empty {
@@ -226,6 +233,7 @@ h1 > span {
   line-height: 1.8;
 }
 .noscript-note a {
+  color: var(--link);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -249,18 +257,6 @@ h1 > span {
   padding: 12px 14px 0;
   overflow: hidden;
 }
-.feature-sand {
-  background: #f4eadb;
-}
-.feature-peach {
-  background: var(--accent-soft);
-}
-.card-number {
-  font-family: var(--mono);
-  font-size: 10px;
-  color: var(--muted);
-  letter-spacing: 0.8px;
-}
 .feature-card h3 {
   font-size: 18px;
   letter-spacing: -0.7px;
@@ -283,11 +279,11 @@ kbd {
 .feature-capture {
   display: block;
   margin-top: auto;
-  border: 1px solid #414559;
+  border: 1px solid var(--line);
   border-bottom: 0;
   border-radius: 5px 5px 0 0;
   overflow: hidden;
-  background: #303446;
+  background: var(--base);
   transition: transform 0.2s;
 }
 .feature-capture:hover {
@@ -300,19 +296,12 @@ kbd {
   object-fit: contain;
 }
 .setup-card {
-  /* Catppuccin Frappé, matching the recorded TUI. */
-  --shell-base: #303446;
-  --shell-mantle: #292c3c;
-  --shell-surface: #414559;
-  --shell-text: #c6d0f5;
-  --shell-peach: #ef9f76;
-  --shell-green: #a6d189;
   width: min(100%, 32rem);
   justify-self: end;
-  background: var(--shell-base);
-  color: var(--shell-text);
+  background: var(--base);
+  color: var(--ink);
   border-radius: 7px;
-  border: 1px solid var(--shell-surface);
+  border: 1px solid var(--line);
   overflow: hidden;
 }
 .setup-header {
@@ -320,11 +309,10 @@ kbd {
   align-items: center;
   justify-content: space-between;
   font-family: var(--mono);
-  font-size: 10px;
   padding: 5px 12px;
-  border-bottom: 1px solid var(--shell-surface);
-  background: var(--shell-mantle);
-  color: var(--shell-peach);
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--accent);
   gap: 10px;
 }
 .setup-header h2 {
@@ -335,22 +323,22 @@ kbd {
 }
 .copy-button {
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: 11px;
   display: flex;
   align-items: center;
   gap: 9px;
   min-height: 28px;
-  border: 1px solid #838ba7;
+  border: 1px solid #737994;
   border-radius: 4px;
   background: transparent;
-  color: var(--shell-text);
+  color: var(--ink);
   padding: 3px 8px;
 }
 .copy-button:hover {
-  background: var(--shell-surface);
+  background: var(--line);
 }
 .setup-card :focus-visible {
-  outline-color: var(--shell-peach);
+  outline-color: var(--accent);
   outline-offset: -2px;
 }
 .setup-card pre {
@@ -363,13 +351,13 @@ kbd {
   overflow-wrap: anywhere;
 }
 .code-comment {
-  color: var(--shell-green);
+  color: var(--green);
 }
 .copy-feedback {
   font-family: var(--mono);
   font-size: 11px;
   line-height: 1.6;
-  color: var(--shell-text);
+  color: var(--ink);
   margin: 0;
   padding: 0 12px;
 }
@@ -385,7 +373,7 @@ kbd {
 @media (min-width: 960px) {
   .demo-body:has(.chapter-buttons:not(:empty)) {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 150px;
+    grid-template-columns: minmax(0, 1fr) 174px;
     gap: 12px;
     align-items: start;
   }
@@ -418,6 +406,13 @@ kbd {
   }
   .setup-card pre {
     font-size: 11px;
+  }
+  .chapter-buttons:not(:empty) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .chapter {
+    text-align: left;
   }
   .feature-grid {
     grid-template-columns: minmax(0, 1fr);

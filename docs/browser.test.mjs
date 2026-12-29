@@ -115,6 +115,9 @@ test("actual TUI recording playback, assets, accessibility, and responsive layou
       );
       for (const [chapter, metadata] of recording.chapters.entries()) {
         const expected = metadata.screen;
+        const timestamp = await page.locator(`[data-chapter="${chapter}"] span`).textContent();
+        const [minutes, seconds] = timestamp.split(":").map(Number);
+        assert.equal(minutes * 60 + seconds, Math.floor(metadata.start));
         await page.locator(`[data-chapter="${chapter}"]`).click();
         await page.waitForFunction(
           (expected) =>
