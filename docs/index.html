@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#f3f6fa" />
+    <meta name="theme-color" content="#f9f0e4" />
     <meta
       name="description"
       content="An independent, keyboard-first Jira terminal UI. Browse saved JQL views, edit issues, and check activity. See the real app in a recorded demo."
@@ -43,7 +43,6 @@
     />
     <title>Jira Dash — Jira in your terminal</title>
     <link rel="canonical" href="https://vimcity.github.io/jira-dash/" />
-    <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="./styles.css" />
     <script type="application/ld+json">
       {
@@ -70,37 +69,8 @@
   <body>
     <a class="skip-link" href="#main">Skip to content</a>
     <header class="site-header wrap">
-      <a class="wordmark" href="#" aria-label="Jira Dash home">
-        <svg
-          class="brand-mark"
-          viewBox="0 0 32 32"
-          width="32"
-          height="32"
-          aria-hidden="true"
-        >
-          <rect width="32" height="32" rx="7" fill="#1d4ed8" />
-          <path d="M6 11V7h9l3 4" fill="#5eead4" />
-          <rect
-            x="6"
-            y="11"
-            width="20"
-            height="15"
-            rx="2"
-            fill="none"
-            stroke="#fff"
-            stroke-width="1.5"
-          />
-          <path
-            d="M6 16h20M6 21h20M12 11v15"
-            fill="none"
-            stroke="#fff"
-            stroke-width="1.5"
-          />
-          <path d="M7 17h4v3H7z" fill="#5eead4" />
-        </svg>
-        Jira Dash
-      </a>
       <nav aria-label="Main navigation">
+        <a href="#demo">Demo</a>
         <a href="#features">Features</a>
         <a class="github-link" href="https://github.com/vimcity/jira-dash">
           <img src="./assets/github-mark.svg" width="16" height="16" alt="" />
@@ -123,10 +93,9 @@
           </div>
           <pre tabindex="0" aria-label="Build and run commands"><code id="setup-commands">git clone https://github.com/vimcity/jira-dash.git
 cd jira-dash
-cp .env.example .env
-<span class="code-comment"># Set Jira credentials and project key in .env</span>
-go build -trimpath -o bin/jira-tui ./tui/cmd/jira-tui/
-./bin/jira-tui</code></pre>
+cp .env.example .env <span class="code-comment"># Add your Jira settings</span>
+go build -o jira-tui ./tui/cmd/jira-tui/
+./jira-tui</code></pre>
           <p class="copy-feedback" id="copy-feedback" role="status"></p>
         </section>
       </section>
@@ -166,7 +135,7 @@ go build -trimpath -o bin/jira-tui ./tui/cmd/jira-tui/
       >
         <h2 id="features-title">Features</h2>
         <div class="feature-grid">
-          <article class="feature-card feature-teal">
+          <article class="feature-card feature-peach">
             <div class="card-number">01 / SUBTASKS</div>
             <h3>Assign subtasks in place</h3>
             <p>
@@ -204,7 +173,7 @@ go build -trimpath -o bin/jira-tui ./tui/cmd/jira-tui/
                 height="611"
             /></a>
           </article>
-          <article class="feature-card feature-blue">
+          <article class="feature-card feature-sand">
             <div class="card-number">03 / SAVED VIEWS</div>
             <h3>Find the right issue</h3>
             <p>
